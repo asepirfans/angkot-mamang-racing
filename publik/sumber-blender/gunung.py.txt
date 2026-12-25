@@ -1,0 +1,304 @@
+"""Aset pegunungan: ranting pinus, teh, rumput, pakis, kulit kayu (dirender Cycles jadi atlas), pohon, batu, pagar jalan, gunung tererosi, tekstur tebing dan rumput."""
+import bpy, sys, json, base64, math, time, os, numpy as np; from PIL import Image
+OUT = '/home/user/angkot-simulator/assets/'; TMP = './'; T0 = time.time(); R = np.random.default_rng(7)
+b64 = lambda a: base64.b64encode(a.tobytes()).decode()
+def kemas(P, N, U, A, I):   # format yang sama dengan kit.pack
+    P, N, U, A, I = np.asarray(P, float), np.asarray(N, float), np.asarray(U, float), np.asarray(A, float), np.asarray(I, int); s = float(np.abs(P).max()); us = float(max(1, np.abs(U).max())); N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9); w = int(len(P) > 65535)
+    return dict(s=round(s, 6), us=round(us, 6), p=b64((P / s * 32767).round().astype('<i2')), n=b64((N * 127).round().astype('i1')), u=b64((U / us * 32767).round().astype('<i2')), a=b64((np.clip(A, 0, 1) * 255).round().astype('u1')), i=b64(I.ravel().astype('<u4' if w else '<u2')), w=w)
+def tulis(n, groups): json.dump({'hi': {k: kemas(*g) for k, g in groups.items()}}, open(OUT + n + '.json', 'w'), separators=(',', ':')); print(n, {k: (len(g[0]), len(np.asarray(g[4]).ravel()) // 3) for k, g in groups.items()}, os.path.getsize(OUT + n + '.json') // 1024, 'KB', round(time.time() - T0, 1), flush=True)
+def bersih(): bpy.ops.wm.read_factory_settings(use_empty=True)
+def mesh(V, F, C, trans=.35, rough=.55):
+    me = bpy.data.meshes.new('m'); V = np.asarray(V, 'f4'); F = np.asarray(F, int); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.ravel()); k = F.shape[1]; me.loops.add(F.size); me.loops.foreach_set('vertex_index', F.ravel()); me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, F.size, k)); me.polygons.foreach_set('loop_total', np.full(len(F), k)); at = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); at.data.foreach_set('color', np.hstack([np.asarray(C, 'f4'), np.ones((len(V), 1), 'f4')]).ravel()); me.update(); me.validate()
+    o = bpy.data.objects.new('o', me); bpy.context.scene.collection.objects.link(o); m = bpy.data.materials.new('m'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); a = nt.nodes.new('ShaderNodeAttribute'); a.attribute_name = 'Col'; b = nt.nodes.new('ShaderNodeBsdfPrincipled'); b.inputs['Roughness'].default_value = rough; t = nt.nodes.new('ShaderNodeBsdfTranslucent'); x = nt.nodes.new('ShaderNodeMixShader'); x.inputs[0].default_value = trans; ou = nt.nodes.new('ShaderNodeOutputMaterial'); L = nt.links.new; L(a.outputs['Color'], b.inputs['Base Color']); L(a.outputs['Color'], t.inputs['Color']); L(b.outputs[0], x.inputs[1]); L(t.outputs[0], x.inputs[2]); L(x.outputs[0], ou.inputs['Surface']); me.materials.append(m); return o
+def jepret(path, w, h, cx, cy, sk, samples=28, sun=3.2, amb=.75):
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = samples; sc.cycles.use_denoising = False; sc.cycles.max_bounces = 5; sc.render.film_transparent = True; sc.render.resolution_x, sc.render.resolution_y = w, h; sc.render.resolution_percentage = 100; sc.view_settings.view_transform = 'Standard'; sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'; sc.render.filepath = path; sc.render.threads_mode = 'FIXED'; sc.render.threads = 2
+    wd = bpy.data.worlds.new('w'); sc.world = wd; wd.use_nodes = True; bg = wd.node_tree.nodes.get('Background') or wd.node_tree.nodes.new('ShaderNodeBackground'); bg.inputs[0].default_value = (.86, .93, 1, 1); bg.inputs[1].default_value = amb
+    c = bpy.data.cameras.new('c'); c.type = 'ORTHO'; c.ortho_scale = sk; co = bpy.data.objects.new('c', c); co.location = (cx, cy, 6); sc.collection.objects.link(co); sc.camera = co; l = bpy.data.lights.new('s', 'SUN'); l.energy = sun; l.angle = .12; lo = bpy.data.objects.new('s', l); lo.rotation_euler = (math.radians(-38), math.radians(28), 0); sc.collection.objects.link(lo); bpy.ops.render.render(write_still=True)
+def daun(V, F, C, a, d, n, L, w, col, lipat=.25):   # satu helai daun oval 3 ruas
+    s = np.cross(d, n); s /= np.linalg.norm(s) + 1e-9; k = len(V); pr = [(0, .12), (.3, .85), (.62, 1), (.86, .55), (1, .04)]
+    for t, q in pr:
+        c = a + d * L * t - n * L * .16 * t * t
+        for e in (-1, 0, 1): V.append(c + s * w * q * e + n * w * lipat * abs(e) * q); C.append(col * (1.12 if e == 0 else 1) * (.86 + .2 * t))
+    for i in range(4):
+        for j in range(2): b = k + i * 3 + j; F.append((b, b + 1, b + 4, b + 3))
+def r_pinus():
+    bersih(); V, F, C = [], [], []
+    def jarum(a, d, n, L):   # berkas jarum mengelilingi ranting
+        for _ in range(n):
+            u = R.normal(size=3); u -= d * u.dot(d); u /= np.linalg.norm(u); q = d * R.uniform(.45, 1.0) + u * R.uniform(.5, .95); q /= np.linalg.norm(q); l = L * R.uniform(.7, 1.15); s = np.cross(q, R.normal(size=3)); s /= np.linalg.norm(s); w = .0032; k = len(V); g = np.array([0, 0, -1.]) * 0; col = np.array([.045, .115, .028]) * R.uniform(.7, 1.6) + np.array([.05, .05, 0]) * R.random() ** 2
+            if R.random() < .025: col = np.array([.22, .13, .04])
+            V.extend([a - s * w, a + s * w, a + q * l * .55 + s * w * .9 + u * l * .03, a + q * l * .55 - s * w * .9 + u * l * .03, a + q * l + u * l * .12, a + q * l + u * l * .12]); C.extend([col * .7] * 2 + [col] * 2 + [col * 1.35] * 2); F.extend([(k, k + 1, k + 2, k + 3), (k + 3, k + 2, k + 4, k + 5)])
+    def ranting(a, d, L, r, lv):
+        n = max(3, int(L / .05)); p = a.copy(); dd = d.copy(); P = [p.copy()]
+        for i in range(n):
+            dd = dd + R.normal(size=3) * .05 + np.array([0, .035, 0]); dd /= np.linalg.norm(dd); p = p + dd * L / n; P.append(p.copy()); t = (i + 1) / n
+            if lv == 0 and i > 0 and t < .93:
+                for e in (-1, 1): q = np.array([e * R.uniform(.62, .95), R.uniform(.5, .85), R.uniform(-.35, .35)]); q /= np.linalg.norm(q); ranting(p, q, (1 - t) * .5 + .13, r * .55, 1)
+            jarum(p, dd, 26 if lv else (12 if t < .5 else 34), .105)
+        jarum(p, dd, 46, .115)
+        for i in range(n):
+            k = len(V); s = np.cross(P[i + 1] - P[i], [0, 0, 1.]); s /= np.linalg.norm(s) + 1e-9; w0, w1 = r * (1 - i / n * .7), r * (1 - (i + 1) / n * .7); V.extend([P[i] - s * w0, P[i] + s * w0, P[i + 1] + s * w1, P[i + 1] - s * w1]); C.extend([np.array([.1, .06, .035])] * 4); F.append((k, k + 1, k + 2, k + 3))
+    ranting(np.array([0., .0, 0]), np.array([0., 1, 0]), .86, .011, 0); mesh(V, F, C, .3); print('jarum', len(F), flush=True); jepret(TMP + 'k_pinus.png', 512, 512, 0, .5, 1.02)
+def r_teh():
+    bersih(); V, F, C = [], [], []
+    for _ in range(1500):
+        t = R.uniform(0, math.pi); rr = R.random() ** .45; x, y = math.cos(t) * .47 * rr, math.sin(t) * .8 * rr * (1 - .12 * math.cos(t * 5) ** 2) + .03; z = R.uniform(-.25, .3); up = np.array([x * 1.2 + R.normal() * .35, .8 + R.normal() * .25, .5 + R.normal() * .4]); up /= np.linalg.norm(up); n = np.array([R.normal() * .4, .5, 1.]); n /= np.linalg.norm(n); d = up - n * up.dot(n); d /= np.linalg.norm(d); muda = max(0, (y - .5) * 2.2) * R.random(); col = np.array([.055, .15, .028]) * R.uniform(.65, 1.4) * (.55 + .7 * y) + np.array([.17, .22, .02]) * muda; daun(V, F, C, np.array([x, y, z]), d, n, R.uniform(.075, .125), R.uniform(.018, .027), col)
+    mesh(V, F, C, .3, .38); jepret(TMP + 'k_teh.png', 512, 512, 0, .45, 1.02)
+def r_rumput():
+    bersih(); V, F, C = [], [], []
+    for _ in range(330):
+        x = R.normal() * .13; a = np.array([x, 0, R.normal() * .05]); le = x * 1.6 + R.normal() * .38; L = R.uniform(.35, .92) * (1 - abs(x) * 1.1); w = R.uniform(.004, .009); k = len(V); kering = R.random() < .2; col = np.array([.25, .2, .075]) if kering else np.array([.075, .165, .028]) * R.uniform(.7, 1.5); s = np.array([1., -le * .3, .3]); s /= np.linalg.norm(s); n = 6
+        for i in range(n + 1): t = i / n; c = a + np.array([le * t * t * .75, t * (1 - .26 * abs(le) * t), 0]) * L; q = w * (1 - t ** 2.2) + .0004; V.extend([c - s * q, c + s * q]); C.extend([col * (.5 + .75 * t)] * 2)
+        for i in range(n): b = k + i * 2; F.append((b, b + 1, b + 3, b + 2))
+        if R.random() < .1:
+            c = V[-1]
+            for _ in range(5): u = R.normal(size=3); u /= np.linalg.norm(u); daun(V, F, C, np.array(c), u, np.array([0, 0, 1.]), .022, .008, np.array([.75, .6, .12]) if R.random() < .6 else np.array([.7, .62, .7]))
+    mesh(V, F, C, .4); jepret(TMP + 'k_rumput.png', 512, 256, 0, .24, 1.02)
+def r_pakis():
+    bersih(); V, F, C = [], [], []
+    for q in range(11):
+        an = math.radians(-78 + 156 * q / 10 + R.normal() * 6); L = R.uniform(.34, .47); p = np.array([0, .02, R.normal() * .06]); d = np.array([math.sin(an), math.cos(an) * .9 + .25, .25]); d /= np.linalg.norm(d); n = 24
+        for i in range(n):
+            t = i / n; d = d + np.array([math.sin(an) * .012, -.05 * t, 0]); d /= np.linalg.norm(d); p = p + d * L / n * 1.15; l = .11 * math.sin(math.pi * min(1, t * .9 + .12)) ** .8
+            for e in (-1, 1): s = np.array([d[1] * e, -d[0] * e, .15]); s = s * .85 + d * .5; s /= np.linalg.norm(s); daun(V, F, C, p.copy(), s, np.array([0, .2, 1.]), l, .0105, np.array([.07, .19, .035]) * R.uniform(.75, 1.3) * (.7 + .5 * t))
+    mesh(V, F, C, .4); jepret(TMP + 'k_pakis.png', 512, 256, 0, .24, 1.02)
+def ulin(n, sc, det, w=0.):   # noise 4D di torus: bisa diulang tanpa sambungan
+    pass
+def emisi(nama, bikin, size=512):
+    bersih(); sc = bpy.context.scene; me = bpy.data.meshes.new('p'); me.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [], [(0, 1, 2, 3)]); o = bpy.data.objects.new('p', me); sc.collection.objects.link(o); m = bpy.data.materials.new('p'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new; g = N('ShaderNodeNewGeometry'); sx = N('ShaderNodeSeparateXYZ'); L(g.outputs['Position'], sx.inputs[0])
+    def mt(op, a, b=None): q = N('ShaderNodeMath'); q.operation = op; [(L(v, q.inputs[i]) if hasattr(v, 'links') else setattr(q.inputs[i], 'default_value', v)) for i, v in enumerate((a, b)) if v is not None]; return q.outputs[0]
+    ax, ay = mt('MULTIPLY', sx.outputs[0], 2 * math.pi), mt('MULTIPLY', sx.outputs[1], 2 * math.pi)
+    def torus(r, ry=None): c = N('ShaderNodeCombineXYZ'); [L(mt('MULTIPLY', v, q), c.inputs[i]) for i, (v, q) in enumerate(((mt('COSINE', ax), r), (mt('SINE', ax), r), (mt('COSINE', ay), ry or r)))]; return c.outputs[0], mt('MULTIPLY', mt('SINE', ay), ry or r)
+    def noise(r, det=8, rough=.6, ry=None, dist=0.): q = N('ShaderNodeTexNoise'); q.noise_dimensions = '4D'; v, w = torus(r, ry); L(v, q.inputs['Vector']); L(w, q.inputs['W']); q.inputs['Scale'].default_value = 1; q.inputs['Detail'].default_value = det; q.inputs['Roughness'].default_value = rough; q.inputs['Distortion'].default_value = dist; return q.outputs[0]
+    def voro(r, feat='F1', ry=None): q = N('ShaderNodeTexVoronoi'); q.voronoi_dimensions = '4D'; q.feature = feat; v, w = torus(r, ry); L(v, q.inputs['Vector']); L(w, q.inputs['W']); q.inputs['Scale'].default_value = 1; return q.outputs['Distance']
+    def ramp(v, st): q = N('ShaderNodeValToRGB'); e = q.color_ramp.elements; [e.new(p) for p, _ in st[2:]]; [(setattr(e[i], 'position', p), setattr(e[i], 'color', (*c, 1))) for i, (p, c) in enumerate(st)]; L(v, q.inputs[0]); return q.outputs[0]
+    def mix(f, a, b, bl='MIX'): q = N('ShaderNodeMix'); q.data_type = 'RGBA'; q.blend_type = bl; (L(f, q.inputs[0]) if hasattr(f, 'links') else setattr(q.inputs[0], 'default_value', f)); L(a, q.inputs[6]); L(b, q.inputs[7]) if hasattr(b, 'links') else setattr(q.inputs[7], 'default_value', (*b, 1)); return q.outputs[2]
+    col, hgt = bikin(mt, noise, voro, ramp, mix); em = N('ShaderNodeEmission'); ou = N('ShaderNodeOutputMaterial'); L(em.outputs[0], ou.inputs[0]); me.materials.append(m); c = bpy.data.cameras.new('c'); c.type = 'ORTHO'; c.ortho_scale = 1; co = bpy.data.objects.new('c', c); co.location = (.5, .5, 2); sc.collection.objects.link(co); sc.camera = co; sc.render.engine = 'CYCLES'; sc.cycles.samples = 6; sc.cycles.use_denoising = False; sc.render.resolution_x = sc.render.resolution_y = size; sc.render.resolution_percentage = 100; sc.render.threads_mode = 'FIXED'; sc.render.threads = 2; sc.render.image_settings.file_format = 'PNG'; out = []
+    for k, s, vt, dp in (('c', col, 'Standard', '8'), ('h', hgt, 'Raw', '16')): [L(s, em.inputs[0])]; sc.view_settings.view_transform = vt; sc.render.image_settings.color_mode = 'RGB' if k == 'c' else 'BW'; sc.render.image_settings.color_depth = dp; sc.render.filepath = TMP + 't_%s_%s.png' % (nama, k); bpy.ops.render.render(write_still=True); out.append(np.asarray(Image.open(sc.render.filepath)).astype(float))
+    c, h = out[0][..., :3], out[1] / (65535. if out[1].max() > 255 else 255.); return c, h
+def simpan_tx(n, c, h, k):
+    Image.fromarray(np.clip(c, 0, 255).astype('u1')).save(OUT + 't_' + n + '.webp', quality=84); dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k; dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k; l = np.sqrt(dx * dx + dy * dy + 1); Image.fromarray(((np.stack([-dx / l, dy / l, 1 / l], -1) * .5 + .5) * 255).astype('u1')).save(OUT + 't_' + n + '_n.webp', quality=88); print('tekstur', n, round(time.time() - T0, 1), flush=True)
+def t_tebing():   # potongan tebing: lapisan tanah merah + batuan andesit, alur bekas air
+    def f(mt, noise, voro, ramp, mix):
+        rdg = lambda n: mt('SUBTRACT', 1., mt('ABSOLUTE', mt('SUBTRACT', mt('MULTIPLY', n, 2.), 1.))); lap = noise(.6, 9, .66, 3.0, .25); alur = rdg(noise(3.4, 7, .6, .45, .12)); kasar = noise(3.4, 14, .74); blok = rdg(noise(1.3, 9, .62, 1.7, .2))
+        h = mt('ADD', mt('ADD', mt('MULTIPLY', lap, .5), mt('MULTIPLY', alur, .16)), mt('ADD', mt('MULTIPLY', kasar, .42), mt('MULTIPLY', blok, .22)))
+        c = ramp(mt('ADD', mt('MULTIPLY', lap, .62), mt('MULTIPLY', kasar, .38)), [(.34, (.04, .03, .022)), (.7, (.33, .25, .17)), (.43, (.13, .07, .036)), (.5, (.26, .14, .068)), (.57, (.2, .15, .108)), (.63, (.32, .2, .108))]); c = mix(ramp(blok, [(.86, (0, 0, 0)), (1., (.75, .75, .75))]), c, (.035, .026, .018)); c = mix(ramp(kasar, [(.36, (.7, .7, .7)), (.5, (0, 0, 0))]), c, (.03, .022, .016))
+        return mix(ramp(noise(1.7, 10, .72), [(.55, (0, 0, 0)), (.68, (.8, .8, .8))]), c, (.07, .09, .024)), mt('MULTIPLY', h, .78)
+    c, h = emisi('tebing', f); simpan_tx('tebing', c, h, 11)
+def t_rumputan():
+    def f(mt, noise, voro, ramp, mix):
+        a, b, d = noise(13, 6, .8, 5.5), noise(1.1, 6, .6), noise(4.5, 10, .7); h = mt('ADD', mt('MULTIPLY', a, .6), mt('MULTIPLY', d, .5)); c = ramp(mt('ADD', mt('MULTIPLY', a, .62), mt('MULTIPLY', d, .38)), [(.34, (.016, .026, .007)), (.68, (.27, .3, .085)), (.44, (.055, .082, .018)), (.52, (.115, .155, .034)), (.59, (.175, .215, .05))]); c = mix(ramp(b, [(.5, (0, 0, 0)), (.72, (.6, .6, .6))]), c, (.22, .185, .08))
+        return mix(ramp(noise(2.6, 9, .74), [(.6, (0, 0, 0)), (.68, (.75, .75, .75))]), c, (.12, .08, .046)), h
+    c, h = emisi('rumputan', f); simpan_tx('rumputan', c, h, 7)
+def t_kulit():
+    def f(mt, noise, voro, ramp, mix): e = noise(2.4, 9, .68, .42, 1.4); a = noise(3.2, 10, .7); r = mt('SUBTRACT', 1., mt('ABSOLUTE', mt('SUBTRACT', mt('MULTIPLY', e, 2.), 1.))); c = ramp(mt('ADD', mt('MULTIPLY', mt('SUBTRACT', 1., r), 1.3), mt('MULTIPLY', a, .5)), [(.22, (.018, .011, .008)), (.95, (.3, .205, .14)), (.42, (.1, .06, .037)), (.62, (.2, .125, .078))]); return c, e
+    c, h = emisi('kulit', f, 256); Image.fromarray(np.clip(c, 0, 255).astype('u1')).save(TMP + 'k_kulit.png'); print('kulit', flush=True)
+def atlas():   # 1024: pinus | teh ; rumput+pakis | kulit
+    A = np.zeros((1024, 1024, 4)); g = lambda n: np.asarray(Image.open(TMP + 'k_%s.png' % n).convert('RGBA')).astype(float); A[:512, :512] = g('pinus'); A[:512, 512:] = g('teh'); A[512:768, :512] = g('rumput'); A[768:, :512] = g('pakis'); k = np.asarray(Image.open(TMP + 'k_kulit.png').convert('RGB').resize((512, 512))).astype(float); A[512:, 512:, :3] = k; A[512:, 512:, 3] = 255
+    a = A[..., 3:] / 255; rgb = np.where(a > .02, A[..., :3], 0)
+    from PIL import ImageFilter
+    for (y0, y1, x0, x1) in ((0, 512, 0, 512), (0, 512, 512, 1024), (512, 768, 0, 512), (768, 1024, 0, 512)):   # warna di luar daun diisi, biar pinggirnya nggak hitam pas jauh
+        q, w = rgb[y0:y1, x0:x1], a[y0:y1, x0:x1]; m = (q * w).sum((0, 1)) / w.sum(); f = np.asarray(Image.fromarray((np.dstack([q * w, w * 255])).clip(0, 255).astype('u1'), 'RGBA').filter(ImageFilter.GaussianBlur(7))).astype(float); d = f[..., :3] / np.maximum(f[..., 3:] / 255, .003); d = np.where(f[..., 3:] > 3, d, m); rgb[y0:y1, x0:x1] = q * w + d * (1 - w)
+    al = np.clip((a[..., 0] - .06) * 1.5, 0, 1) * 255; Image.fromarray(np.dstack([rgb.clip(0, 255), al]).astype('u1'), 'RGBA').save(OUT + 'daun_gunung.webp', quality=86, alpha_quality=90, method=6); Image.fromarray(np.dstack([rgb.clip(0, 255), al]).astype('u1'), 'RGBA').save(TMP + 'atlas.png'); print('atlas', os.path.getsize(OUT + 'daun_gunung.webp') // 1024, 'KB', flush=True)
+# ---- pohon dan semak dari lembaran atlas. uv v=1 di atas gambar ----
+UVA = dict(pinus=(0, .5, .5, 1), teh=(.5, .5, 1, 1), rumput=(0, .25, .5, .5), pakis=(0, 0, .5, .25), kulit=(.505, .005, .995, .495))
+class Kartu:
+    def __init__(s): s.P, s.N, s.U, s.A, s.I = [], [], [], [], []
+    def lembar(s, a, d, w, L, sel, nrm, ao=(1, 1), ruas=2, turun=0.):   # a pangkal, d arah tumbuh, w arah lebar
+        u0, v0, u1, v1 = UVA[sel]; k = len(s.P)
+        for i in range(ruas + 1):
+            t = i / ruas; c = a + d * L * t + np.array([0, -turun * L * t * t, 0])
+            for e in (-1, 1): s.P.append(c + w * e); s.N.append(nrm(c + w * e)); s.U.append((u0 + (u1 - u0) * (e * .5 + .5), v0 + (v1 - v0) * t)); s.A.append(ao[0] + (ao[1] - ao[0]) * t)
+        for i in range(ruas): b = k + i * 2; s.I += [b, b + 1, b + 3, b, b + 3, b + 2]
+    def batang(s, pts, r0, r1, n=7, ul=5):
+        k = len(s.P); u0, v0, u1, v1 = UVA['kulit']; m = len(pts)
+        for i, p in enumerate(pts):
+            t = i / (m - 1); r = r0 + (r1 - r0) * t ** .8 + (r0 * .5 if i == 0 else 0)
+            for j in range(n + 1): a = 2 * math.pi * j / n; q = np.array([math.cos(a), .0, math.sin(a)]); s.P.append(p + q * r); s.N.append(q); s.U.append((u0 + (u1 - u0) * abs((j / n * 2) % 2 - 1), v0 + (v1 - v0) * abs((t * ul) % 2 - 1))); s.A.append(.95 - .3 * t)
+        for i in range(m - 1):
+            for j in range(n): b = k + i * (n + 1) + j; s.I += [b, b + n + 1, b + 1, b + 1, b + n + 1, b + n + 2]
+    def ambil(s): return (np.array(s.P), np.array(s.N), np.array(s.U), np.array(s.A), np.array(s.I))
+def pohon(n, H, bawah, lebar, sd, puncak=.8):
+    G = np.random.default_rng(sd); K = Kartu(); lk = G.normal(size=2) * .35; pts = [np.array([lk[0] * math.sin(t * 2.4), H * t - .4 * (t == 0), lk[1] * math.sin(t * 2)]) for t in np.linspace(0, .97, 7)]; K.batang(pts, H * .0165, H * .003); at = lambda y: np.array([lk[0] * math.sin(y / H * 2.4), y, lk[1] * math.sin(y / H * 2)]); ph = G.uniform(0, 6); m = 13; tengah = np.array([0, H * (bawah + .3), 0]); nr = lambda c: (c - tengah) * np.array([1, .55, 1]) + np.array([0, H * .1, 0])
+    for w in range(m):
+        t = w / (m - 1); y = H * (bawah + (.95 - bawah) * t); L = lebar * (math.sin(math.pi * min(1, (.16 + t * .84) ** puncak)) * .72 + .3 * (1 - t)) + .5; nb = 6 if t < .75 else 4
+        for q in range(nb): a = ph + w * 2.4 + q * 2 * math.pi / nb + G.normal() * .2; nk = -.12 + t * .75 + G.normal() * .1; d = np.array([math.cos(a), nk, math.sin(a)]); d /= np.linalg.norm(d); s = np.array([-math.sin(a), 0, math.cos(a)]); l = L * G.uniform(.8, 1.15); up = np.cross(s, d); ro = G.uniform(-.5, .5); w1 = (s * math.cos(ro) + up * math.sin(ro)) * l * .46; K.lembar(at(y), d, w1, l, 'pinus', nr, (.36, 1), 2, .16); w2 = (s * math.cos(ro + 1.35) + up * math.sin(ro + 1.35)) * l * .36; K.lembar(at(y) + d * l * .12, d, w2, l * .86, 'pinus', nr, (.36, .95), 2, .16)
+    for q in range(3): a = q * math.pi / 3; K.lembar(at(H * .88), np.array([0, 1., 0]), np.array([math.cos(a), 0, math.sin(a)]) * H * .055, H * .14, 'pinus', nr, (.7, 1.0), 1)
+    tulis(n, {'gdaun': K.ambil()})
+def semak():
+    G = np.random.default_rng(3); K = Kartu(); nr = lambda c: np.array([c[0] * 1.2, .55 + c[1], c[2] * .35])   # pagar teh 2.6 m, memanjang z
+    for i in range(7):
+        z = -1.15 + i * .38 + G.normal() * .05
+        for a in (.35, 1.57, 2.79): s = np.array([math.cos(a), 0, math.sin(a)]); K.lembar(np.array([G.normal() * .06, -.12, z]), np.array([G.normal() * .1, 1., 0]), s * .56, .98 + G.normal() * .06, 'teh', nr, (.38, 1.08), 1)
+    for z in (-.7, .1, .8): K.lembar(np.array([-.5, .56, z]), np.array([1., .16, 0]), np.array([0, .02, .5]), 1.0, 'teh', lambda c: np.array([0, 1., 0]), (.8, 1.0), 2, .28)
+    tulis('teh', {'gdaun': K.ambil()}); K = Kartu(); nr = lambda c: np.array([c[0] * .3, 1., c[2] * .3])
+    for a in (.2, 1.25, 2.3): K.lembar(np.zeros(3) - np.array([0, .04, 0]), np.array([0, 1., 0]), np.array([math.cos(a), 0, math.sin(a)]) * .62, .62, 'rumput', nr, (.5, 1.05), 1)
+    tulis('rumput', {'gdaun': K.ambil()}); K = Kartu()
+    for a in (.1, 1.15, 2.2): K.lembar(np.zeros(3) - np.array([0, .04, 0]), np.array([0, 1., .12]), np.array([math.cos(a), 0, math.sin(a)]) * .8, .8, 'pakis', nr, (.45, 1.05), 1)
+    tulis('pakis', {'gdaun': K.ambil()})
+def batu():
+    for q in range(3):
+        bersih(); bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=1); o = bpy.context.object; o.scale = [(1.25, .8, .85), (1, 1.1, .7), (1.5, .95, .55)][q]; bpy.ops.object.transform_apply(scale=True)
+        for k, (ty, sz, st) in enumerate((('VORONOI', 1.1, .55), ('CLOUDS', .55, .2), ('CLOUDS', .16, .06))): tx = bpy.data.textures.new('t%d' % k, ty); tx.noise_scale = sz; m = o.modifiers.new('d%d' % k, 'DISPLACE'); m.texture = tx; m.strength = st; m.mid_level = .5; m.texture_coords = 'GLOBAL'; o.location = (q * 7.3 + 2, 3, 1)
+        m = o.modifiers.new('p', 'DECIMATE'); m.ratio = .02; bpy.context.view_layer.update(); me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); me.calc_loop_triangles(); V = np.array([v.co[:] for v in me.vertices]); F = np.array([t.vertices[:] for t in me.loop_triangles]); V = V[:, [0, 2, 1]] * np.array([1, 1, -1]); P, N, U, A = [], [], [], []; vn = np.array([v.normal[:] for v in me.vertices])[:, [0, 2, 1]] * np.array([1, 1, -1]); lo = V[:, 1].min()
+        for f in F: fn = np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]]); fn /= np.linalg.norm(fn) + 1e-9; ax = np.abs(fn).argmax(); ij = [(2, 1), (0, 2), (0, 1)][ax]; [(P.append(V[i]), N.append(fn * .6 + vn[i] * .5), U.append(V[i][list(ij)] * .42 + .5), A.append(.5 + .5 * np.clip((V[i][1] - lo) / (V[:, 1].max() - lo) * 1.4, 0, 1))) for i in f]
+        P = np.array(P); P[:, 1] -= lo + .25; tulis('batug%d' % (q + 1), {'gbatu': (P, N, U, A, np.arange(len(P)))})
+def pagar():   # pagar baja W, satu modul 4 m sepanjang z; muka ke -x
+    bersih(); pr = [(0, .47), (.02, .5), (.075, .535), (.085, .575), (.03, .62), (.03, .66), (.085, .705), (.075, .745), (.02, .78), (0, .81)]; P, N, U, A, I = [], [], [], [], []
+    for sgn in (1, -1):
+        for i in range(len(pr) - 1):
+            a, b = pr[i], pr[i + 1]; d = np.array([b[0] - a[0], b[1] - a[1]]); n = np.array([-d[1], d[0], 0]) * sgn; n = np.array([-d[1], d[0]]) / np.linalg.norm(d) * sgn; k = len(P); o = -.004 * sgn
+            for z in (-2.03, 2.03): P += [[-a[0] + o, a[1], z], [-b[0] + o, b[1], z]]; N += [[n[0], n[1] * 1., 0]] * 2; U += [[z, a[1]], [z, b[1]]]; A += [.82 + .18 * (i % 2), .82 + .18 * ((i + 1) % 2)]
+            I += [k, k + 1, k + 3, k, k + 3, k + 2] if sgn > 0 else [k, k + 3, k + 1, k, k + 2, k + 3]
+    def kotak(c, s, ao=.7):
+        for ax in range(3):
+            for e in (-1, 1):
+                k = len(P); u, v = [(1, 2), (2, 0), (0, 1)][ax]; q = np.zeros(3); q[ax] = e
+                for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)): p = np.array(c, float); p[ax] += e * s[ax] / 2; p[u] += a * s[u] / 2; p[v] += b * s[v] / 2; P.append(p); N.append(q); U.append((a, b)); A.append(ao)
+                I.extend([k, k + 1, k + 2, k, k + 2, k + 3] if e > 0 else [k, k + 2, k + 1, k, k + 3, k + 2])
+    kotak((.12, .3, 0), (.15, 1.1, .11)); kotak((.03, .64, 0), (.09, .2, .14)); g = {'glogam': (P, N, U, A, I)}; P, N, U, A, I = [], [], [], [], []; kotak((-.095, .64, 0), (.02, .07, .13), 1); g['gpantul'] = (P, N, U, A, I); tulis('pagarjalan', g)
+def erosi(H, it, G):   # tetesan air menggerus lereng, divektorkan
+    n = H.shape[0]
+    for _ in range(it):
+        m = 5000; p = G.uniform(2, n - 3, (m, 2)); d = np.zeros((m, 2)); v = np.ones(m); w = np.ones(m); s = np.zeros(m)
+        for k in range(34):
+            i = p.astype(int); i = np.clip(i, 1, n - 3); f = p - i; h00, h10, h01, h11 = H[i[:, 0], i[:, 1]], H[i[:, 0] + 1, i[:, 1]], H[i[:, 0], i[:, 1] + 1], H[i[:, 0] + 1, i[:, 1] + 1]; g = np.stack([(h10 - h00) * (1 - f[:, 1]) + (h11 - h01) * f[:, 1], (h01 - h00) * (1 - f[:, 0]) + (h11 - h10) * f[:, 0]], 1); h = (h00 * (1 - f[:, 0]) + h10 * f[:, 0]) * (1 - f[:, 1]) + (h01 * (1 - f[:, 0]) + h11 * f[:, 0]) * f[:, 1]; d = d * .1 - g * .9; l = np.linalg.norm(d, axis=1, keepdims=True); d = d / (l + 1e-9); q = np.clip(p + d, 1, n - 3); j = q.astype(int); h2 = H[j[:, 0], j[:, 1]]; dh = h2 - h; c = np.maximum(-dh, .0006) * v * w * 5.; amb = np.where(dh > 0, -np.minimum(dh, s), np.where(s > c, -(s - c) * .25, np.minimum((c - s) * .3, -dh))); amb = np.clip(amb, -.05, .05); D = np.zeros_like(H); C = np.zeros_like(H); np.add.at(D, (i[:, 0], i[:, 1]), -amb); np.add.at(C, (i[:, 0], i[:, 1]), 1); H += D / np.maximum(1, C) ** .5; s = s + amb; v = np.sqrt(np.maximum(0, v * v - dh * 6)); w *= .975; p = q
+        for _ in range(1): L_ = (np.roll(H, 1, 0) + np.roll(H, -1, 0) + np.roll(H, 1, 1) + np.roll(H, -1, 1)) / 4; e = L_ - H; H += np.where(np.abs(e) > .55, e * .5, e * .04)
+    return H
+def gunung():
+    def nz(n, f, sd, o=6):
+        y, x = np.mgrid[0:n, 0:n] / n; out = np.zeros((n, n)); a = .5; g = np.random.default_rng(sd)
+        for k in range(o): m = int(f * 2 ** k) + 2; q = g.random((m, m)); X, Y = x * (m - 1.001), y * (m - 1.001); i, j = X.astype(int), Y.astype(int); u, v = X - i, Y - j; u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v); out += a * ((q[j, i] * (1 - u) + q[j, i + 1] * u) * (1 - v) + (q[j + 1, i] * (1 - u) + q[j + 1, i + 1] * u) * v); a *= .5
+        return out
+    n = 230; y, x = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1
+    for q in range(3):
+        G = np.random.default_rng(20 + q); wx, wy = (nz(n, 3, 5 + q) - .5) * .28, (nz(n, 3, 15 + q) - .5) * .28; X, Y = x + wx, y + wy; r = np.hypot(X, Y); th = np.arctan2(Y, X); rg = 1 - np.abs(nz(n, 5, 40 + q) * 2 - 1); fb = nz(n, 4, 60 + q)
+        if q == 0: H = np.clip(1 - r, 0, 1) ** 1.75; H = np.minimum(H, .93 - .5 * np.clip(.075 - r, 0, 1) * 6); H += (rg - .5) * .12 * np.clip(1 - r, 0, 1) * np.clip(r * 3, 0, 1)
+        elif q == 1: H = np.maximum.reduce([np.clip(1 - np.hypot((X - a) * 1.25, (Y - b) * 1.15) / s, 0, 1) ** 1.5 * h for a, b, s, h in ((0, 0, .8, 1), (.42, .1, .6, .72), (-.45, -.06, .62, .8), (.12, .3, .5, .55), (-.2, .32, .45, .5))]); H += (rg - .45) * .2 * np.clip(1.05 - r, 0, 1)
+        else: H = np.clip(1.05 - np.hypot(X * .82, Y * 1.1), 0, 1) ** 1.35; H = np.minimum(H, .62 + (fb - .5) * .09 + X * .05); H += (rg - .5) * .1 * np.clip(1 - r, 0, 1)
+        H = np.maximum(H, 0) * np.clip((1 - np.hypot(x, y)) * 5, 0, 1); H = erosi(H * 60, 26, G) / 60; H = np.clip(H, 0, 1.1); H /= H.max()
+        gy, gx = np.gradient(H * .62, 2 / (n - 1)); N = np.dstack([-gx, np.ones_like(H), -gy]); N /= np.linalg.norm(N, axis=2, keepdims=True); L = np.array([.62, .58, .52]); lam = np.clip((N * L).sum(2), 0, 1)
+        def blur(a, k):
+            for _ in range(k): a = (a + np.roll(a, 1, 0) + np.roll(a, -1, 0) + np.roll(a, 1, 1) + np.roll(a, -1, 1)) / 5
+            return a
+        ao = np.clip(1 + (H - blur(H, 14)) * 11, .35, 1.25); A = np.clip((.34 + .72 * lam) * ao * (.9 + .2 * fb), 0, 1)
+        Image.fromarray(np.hstack([H * 255, A * 255]).clip(0, 255).astype('u1')).save(TMP + 'gn%d.png' % q); bersih(); V = np.stack([x.ravel(), H.ravel() * .62, y.ravel()], 1); ix = np.arange(n * n).reshape(n, n); F = np.stack([ix[:-1, :-1], ix[1:, :-1], ix[1:, 1:], ix[:-1, 1:]], -1).reshape(-1, 4); keep = (np.hypot(V[F[:, 0], 0], V[F[:, 0], 2]) < .985); F = F[keep]; me = bpy.data.meshes.new('g'); me.from_pydata(V.tolist(), [], F.tolist()); o = bpy.data.objects.new('g', me); bpy.context.scene.collection.objects.link(o); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = .085; bpy.context.view_layer.update(); e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles(); W = np.array([v.co[:] for v in e.vertices]); T_ = np.array([t.vertices[:] for t in e.loop_triangles]); us = np.unique(T_); mp = np.full(len(W), -1); mp[us] = np.arange(len(us)); W, T_ = W[us], mp[T_]; ii = np.clip(((W[:, [2, 0]] + 1) / 2 * (n - 1)).round().astype(int), 0, n - 1); W[:, 1] /= .62; tulis('gunung%d' % (q + 1), {'gunung': (W, N[ii[:, 0], ii[:, 1]], W[:, [0, 2]], A[ii[:, 0], ii[:, 1]], T_)})
+# ===================== tanaman kota: mangga, kelapa, pisang, bambu, padi =====================
+def tangkai(V, F, C, P, r0, r1, col):   # tangkai pipih mengikuti titik P
+    n = len(P) - 1
+    for i in range(n):
+        k = len(V); s = np.cross(P[i + 1] - P[i], [0, 0, 1.]); s /= np.linalg.norm(s) + 1e-9; w0, w1 = r0 + (r1 - r0) * i / n, r0 + (r1 - r0) * (i + 1) / n; z = np.array([0, 0, .004]); V.extend([P[i] - s * w0, P[i] + z, P[i] + s * w0, P[i + 1] - s * w1, P[i + 1] + z, P[i + 1] + s * w1]); C.extend([col * .8, col * 1.2, col * .8] * 2); F.extend([(k, k + 1, k + 4, k + 3), (k + 1, k + 2, k + 5, k + 4)])
+def r_mangga():   # ranting daun lebar: gerombol daun di tiap ujung
+    bersih(); V, F, C = [], [], []; cok = np.array([.085, .062, .04])
+    def rumpun(p, d, n, L):
+        for q in range(n):
+            u = R.normal(size=3) * np.array([1, 1, .55]); u = d * R.uniform(.15, .8) + u / np.linalg.norm(u); u /= np.linalg.norm(u); u[1] -= .12; nn = np.array([R.normal() * .45, .35 + R.normal() * .3, 1.]); nn -= u * nn.dot(u); nn /= np.linalg.norm(nn); muda = R.random() < .07; col = np.array([.05, .125, .022]) * R.uniform(.6, 1.55) + np.array([.055, .05, 0]) * R.random() ** 3; col = np.array([.2, .23, .035]) * R.uniform(.7, 1.1) if muda else col; daun(V, F, C, p + u * .012, u, nn, L * R.uniform(.7, 1.15), L * R.uniform(.13, .175), col, .3)
+    def cabang(p, d, L, r, lv):
+        n = 6; P = [p.copy()]
+        for i in range(n): d = d + R.normal(size=3) * np.array([.1, .07, .1]) + np.array([0, .03, 0]); d /= np.linalg.norm(d); p = p + d * L / n; P.append(p.copy())
+        tangkai(V, F, C, P, r, r * .5, cok)
+        for i in range(1, n):
+            if lv < 2 and i > (0 if lv else 1):
+                e = 1 if i % 2 else -1; q = np.array([d[0] * .45 + e * d[1] * .85, d[1] * .5 + .3 - e * d[0] * .5, R.uniform(-.45, .45)]); cabang(P[i], q / np.linalg.norm(q), L * (.62 if lv == 0 else .5) * (1.1 - i / n * .4), r * .6, lv + 1)
+            if lv: rumpun(P[i], d, 4, .115)
+        rumpun(p, d, 15, .13)
+    cabang(np.array([0., 0, 0]), np.array([0., 1, 0]), .74, .011, 0); mesh(V, F, C, .32, .4); print('mangga', len(F), flush=True); jepret(TMP + 'q_mangga.png', 512, 512, -.06, .53, 1.12)
+def r_kelapa():   # satu pelepah, tumbuh ke atas; anak daun terlipat turun
+    bersih(); V, F, C = [], [], []; P = [np.array([math.sin(t * 2) * .004, t, 0]) for t in np.linspace(0, .985, 24)]; tangkai(V, F, C, P, .0085, .0016, np.array([.2, .19, .06]))
+    for i in range(96):
+        t = .1 + .885 * i / 95; L = .128 * math.sin(math.pi * min(1, (t * .93 + .02)) ** .72) ** .55 + .008
+        for e in (-1, 1):
+            a = math.radians(66 - 38 * t + R.normal() * 5); d = np.array([math.sin(a) * e, math.cos(a), .0]); l = L * R.uniform(.88, 1.06); w = .0034; k = len(V); s = np.array([d[1], -d[0], 0]); col = np.array([.075, .15, .026]) * R.uniform(.62, 1.45) * (.85 + .3 * t) + np.array([.06, .04, 0]) * R.random() ** 4; p = np.array([0, t, .003]); n = 5
+            for j in range(n + 1): u = j / n; c = p + d * l * u + np.array([0, -.022 * u * u * (l / .12), .012 * math.sin(u * 2.6)]); q = w * (1 - u ** 2.4) * (.5 + min(1, u * 4) * .5) + .0002; V.extend([c - s * q, c + np.array([0, 0, .0022]), c + s * q]); tip = 1 + .35 * u; C.extend([col * tip, col * tip * 1.25, col * tip * .8] if R.random() > .02 else [np.array([.2, .14, .05])] * 3)
+            for j in range(n): b = k + j * 3; F.extend([(b, b + 1, b + 4, b + 3), (b + 1, b + 2, b + 5, b + 4)])
+    mesh(V, F, C, .35, .38); jepret(TMP + 'q_kelapa.png', 256, 1024, 0, .5, 1.0, 24)
+def r_pisang():
+    bersih(); V, F, C = [], [], []; sobek = {-1: sorted(R.uniform(.12, .95, 7)), 1: sorted(R.uniform(.12, .95, 8))}; m = 90; lb = lambda t: .185 * min(1, (t - .04) * 5 + .18) ** .55 * max(0, 1 - max(0, (t - .5) / .505) ** 2.6) ** .62
+    for e in (-1, 1):
+        ge = 0
+        for i in range(m):
+            t0, t1 = .06 + .93 * i / m, .06 + .93 * (i + 1) / m; hit = [q for q in sobek[e] if t0 <= q < t1]; ge = R.uniform(.02, .045) if hit else (ge * .55 if ge > .003 else 0); tb = R.uniform(.25, .7) if hit else 0; gel = R.normal() * .05; k = len(V); n = 6; col = np.array([.11, .2, .03]) * (1 + .16 * math.sin(i * 1.9) + R.normal() * .05)
+            for j in range(n + 1):
+                u = j / n; L0, L1 = lb(t0), lb(t1); z = .035 * math.sin(u * 2.7) + .006 * math.sin(i * .55 + u * 3); sl = .035 * u; cc = col * (1.25 - .3 * u) * (1 + .05 * math.sin(i * 2.4)); 
+                if u > .93: cc = cc * .5 + np.array([.2, .14, .04]) * .5
+                V.extend([np.array([e * L0 * u, t0 + sl + ge * u * .5, z]), np.array([e * L1 * u, t1 + sl - (.0135 * max(0, u - 1 + tb * 1.6) if hit else 0), z])]); C.extend([cc * .9, cc * 1.08])
+            for j in range(n): b = k + j * 2; F.append((b, b + 2, b + 3, b + 1))
+    tangkai(V, F, C, [np.array([0, t, .012]) for t in np.linspace(0, .985, 12)], .0125, .002, np.array([.3, .36, .11])); mesh(V, F, C, .4, .35); jepret(TMP + 'q_pisang.png', 256, 640, 0, .5, 1.0)
+def r_bambu():
+    bersih(); V, F, C = [], [], []
+    def rt(p, d, L, lv):
+        n = 8; P = [p.copy()]
+        for i in range(n): d = d + np.array([R.normal() * .07, -.045 - .02 * lv, R.normal() * .08]); d /= np.linalg.norm(d); p = p + d * L / n; P.append(p.copy())
+        tangkai(V, F, C, P, .0045 / (1 + lv), .0015, np.array([.17, .19, .05]))
+        for i in range(1, n + 1):
+            if lv == 0 and i < n: e = 1 if i % 2 else -1; q = np.array([e * .8 + d[0] * .4, .5, R.uniform(-.3, .3)]); rt(P[i], q / np.linalg.norm(q), .4 * (1.15 - i / n * .5), 1)
+            for _ in range(3 if lv else 1): u = d * .7 + np.array([R.normal() * .55, R.uniform(-.75, .25), R.normal() * .4]); u /= np.linalg.norm(u); nn = np.array([R.normal() * .4, .4, 1.]); nn -= u * nn.dot(u); nn /= np.linalg.norm(nn); daun(V, F, C, P[i], u, nn, R.uniform(.11, .175), R.uniform(.0085, .0125), np.array([.12, .19, .03]) * R.uniform(.65, 1.4) + (np.array([.13, .08, 0]) if R.random() < .06 else 0), .2)
+    for x in (-.03, .0, .03): rt(np.array([x * .4, .0, x]), np.array([x * 9, 1., 0]) / np.linalg.norm([x * 9, 1.]), .78, 0)
+    mesh(V, F, C, .4, .45); jepret(TMP + 'q_bambu.png', 512, 512, 0, .46, 1.04)
+def r_padi():
+    bersih(); V, F, C = [], [], []
+    for _ in range(300):
+        x = R.normal() * .19; le = R.normal() * .3 + x * .5; L = R.uniform(.24, .56); w = R.uniform(.0035, .0065); k = len(V); col = (np.array([.13, .19, .03]) if R.random() < .66 else np.array([.3, .25, .06])) * R.uniform(.65, 1.35); n = 7; a = np.array([x, 0, R.normal() * .07])
+        for i in range(n + 1): t = i / n; c = a + np.array([le * t * t, t * (1 - .35 * abs(le) * t), .02 * t]) * L; q = w * (1 - t ** 2.4) + .0003; V.extend([c - [q, 0, 0], c + [q, 0, 0]]); C.extend([col * (.45 + .8 * t)] * 2)
+        for i in range(n): b = k + i * 2; F.append((b, b + 1, b + 3, b + 2))
+    for _ in range(46):   # malai padi merunduk
+        p = np.array([R.normal() * .2, 0, R.uniform(.05, .12)]); d = np.array([R.normal() * .25, 1., 0]); H = R.uniform(.36, .52); P = [p.copy()]
+        for i in range(14): d = d + (np.array([np.sign(d[0] + 1e-3) * .05, -.02, 0]) if i < 7 else np.array([np.sign(d[0] + 1e-3) * .16, -.34, 0])); d /= np.linalg.norm(d); p = p + d * H / 12 * (1 if i < 8 else .6); P.append(p.copy())
+        tangkai(V, F, C, P, .0022, .001, np.array([.3, .27, .08]))
+        for i in range(8, 15):
+            for e in (-1, 0, 1): u = np.array([e * .7 + R.normal() * .2, -.8, .2]); u /= np.linalg.norm(u); daun(V, F, C, P[i], u, np.array([0, 0, 1.]), .021, .0046, np.array([.52, .36, .08]) * R.uniform(.75, 1.25), .3)
+    mesh(V, F, C, .4); jepret(TMP + 'q_padi.png', 256, 192, 0, .285, .8)
+def atlas2():   # 1024: mangga / bambu | kelapa | pisang, padi, kulit
+    from PIL import ImageFilter
+    A = np.zeros((1024, 1024, 4)); g = lambda n: np.asarray(Image.open(TMP + 'q_%s.png' % n).convert('RGBA')).astype(float); kot = [(0, 512, 0, 512, 'mangga'), (512, 1024, 0, 512, 'bambu'), (0, 1024, 512, 768, 'kelapa'), (0, 640, 768, 1024, 'pisang'), (640, 832, 768, 1024, 'padi')]
+    for y0, y1, x0, x1, n in kot: A[y0:y1, x0:x1] = g(n)
+    k = np.asarray(Image.open(TMP + 'k_kulit.png').convert('RGB')).astype(float); y = np.linspace(0, 1, 192)[:, None, None]; g1 = k.mean(2, keepdims=True); ph = np.clip(k * np.array([1.05, 1.1, 1.15]) + 14, 0, 255); A[832:, 768:896, :3] = ph[:192, :128]; cin = np.abs(np.sin(np.pi * y * 7)) ** .35; A[832:, 896:960, :3] = (g1[:192, 128:192] * .75 + 62) * np.array([1.06, .98, .86]) * (.5 + .5 * cin); ru = np.clip(np.abs(((y * 3) % 1) - .5) * 2, 0, 1); cn = np.where(ru > .955, .45, np.where(ru > .9, 1.35, 1.)); A[832:, 960:, :3] = (np.array([98, 112, 44]) + (g1[:192, :64] - 80) * .28) * cn; A[832:, 768:, 3] = 255
+    a = A[..., 3:] / 255; rgb = np.where(a > .02, A[..., :3], 0)
+    for y0, y1, x0, x1, _ in kot: q, w = rgb[y0:y1, x0:x1], a[y0:y1, x0:x1]; m = (q * w).sum((0, 1)) / w.sum(); f = np.asarray(Image.fromarray(np.dstack([q * w, w * 255]).clip(0, 255).astype('u1'), 'RGBA').filter(ImageFilter.GaussianBlur(7))).astype(float); d = f[..., :3] / np.maximum(f[..., 3:] / 255, .003); d = np.where(f[..., 3:] > 3, d, m); rgb[y0:y1, x0:x1] = q * w + d * (1 - w)
+    al = np.clip((a[..., 0] - .06) * 1.5, 0, 1) * 255; im = Image.fromarray(np.dstack([rgb.clip(0, 255), al]).astype('u1'), 'RGBA'); im.save(OUT + 'daun_kota.webp', quality=86, alpha_quality=90, method=6); im.save(TMP + 'atlas2.png'); print('atlas2', os.path.getsize(OUT + 'daun_kota.webp') // 1024, 'KB', flush=True)
+UVA.update(mangga=(0, .5, .5, 1), bambu=(0, 0, .5, .5), kelapa=(.5, 0, .75, 1), pisang=(.75, .375, 1, 1), padi=(.75, .1875, 1, .375), kulit2=(.754, .004, .871, .183), kkelapa=(.879, .004, .934, .183), kbambu=(.941, .004, .996, .183))
+class Kartu2(Kartu):
+    def batang2(s, pts, rs, sel, n=8, ul=3., ao=(.55, .95)):
+        k = len(s.P); u0, v0, u1, v1 = UVA[sel]; m = len(pts)
+        for i, p in enumerate(pts):
+            t = i / (m - 1); d = pts[min(m - 1, i + 1)] - pts[max(0, i - 1)]; d = d / np.linalg.norm(d); a = np.cross(d, [0, 0, 1.]); a = a / (np.linalg.norm(a) + 1e-9); b = np.cross(d, a); f = (t * ul) % 1 if t < 1 else (1 if ul % 1 == 0 else ul % 1)
+            for j in range(n + 1): g = 2 * math.pi * j / n; q = a * math.cos(g) + b * math.sin(g); s.P.append(p + q * rs[i]); s.N.append(q); s.U.append((u0 + (u1 - u0) * abs((j / n * 2) % 2 - 1), v0 + (v1 - v0) * abs((t * ul) % 2 - 1))); s.A.append(ao[0] + (ao[1] - ao[0]) * min(1, t * 6))
+        for i in range(m - 1):
+            for j in range(n): b = k + i * (n + 1) + j; s.I += [b, b + n + 1, b + 1, b + 1, b + n + 1, b + n + 2]
+    def pelepah(s, a, az, el, L, w, sel, ruas=5, lipat=.4, turun=1.4, ao=(.5, 1), puntir=0.):   # lembar terlipat yang melengkung turun
+        u0, v0, u1, v1 = UVA[sel]; k = len(s.P); p = np.array(a, float); sd = np.array([-math.sin(az), 0, math.cos(az)])
+        for i in range(ruas + 1):
+            t = i / ruas; e_ = el - turun * t; d = np.array([math.cos(az) * math.cos(e_), math.sin(e_), math.sin(az) * math.cos(e_)]); up = np.cross(sd, d); up = up if up[1] >= 0 or abs(e_) > 1.4 else -up; sp = sd * math.cos(puntir * t) + up * math.sin(puntir * t); u2 = np.cross(sp, d); u2 = u2 * (1 if u2.dot(up) >= 0 else -1)
+            for e in (-1, 0, 1): s.P.append(p + sp * w * e * math.cos(lipat) - u2 * w * abs(e) * math.sin(lipat)); s.N.append(u2 + sp * e * .45 + np.array([0, .35, 0])); s.U.append((u0 + (u1 - u0) * (e * .5 + .5), v0 + (v1 - v0) * t)); s.A.append(ao[0] + (ao[1] - ao[0]) * min(1, t * 2.2))
+            p = p + d * L / ruas
+        for i in range(ruas):
+            for j in (0, 1): b = k + i * 3 + j; s.I += [b, b + 1, b + 4, b, b + 4, b + 3]
+def pohonkota(n, H, rad, sd, gepeng=.72):   # tajuk dari beberapa gumpalan biar siluetnya nggak bulat
+    G = np.random.default_rng(sd); K = Kartu2(); cb = H * .4; lk = G.normal(size=2) * .16; pt = [np.array([lk[0] * t * t, cb * t - .12 * (t == 0), lk[1] * t * t]) for t in np.linspace(0, 1, 5)]; r = H * .031; K.batang2(pt, [r * 1.7, r * 1.12, r, r * .95, r * .9], 'kulit2', 8, 2.); pc = pt[-1]; L = []
+    for i in range(6): a = i * 1.047 + G.uniform(-.3, .3); q = rad * G.uniform(.42, .62) if i else .1; c = np.array([math.cos(a) * q, cb + H * (.3 + G.uniform(-.06, .1) + (.16 if i == 0 else 0)), math.sin(a) * q]); L.append((c, rad * G.uniform(.5, .66))); md = (pc + c) / 2 + np.array([0, -.12, 0]) * H * .3; K.batang2([pc, md, c + (c - md) * .3], [r * .72, r * .45, r * .16], 'kulit2', 5, 1., (.6, .5))
+    tg = np.array([0, cb + H * .26, 0])
+    for c, q in L:
+        for _ in range(17):
+            d = G.normal(size=3); d[1] = abs(d[1]) * .9 - .35; d /= np.linalg.norm(d); o = c + d * q * np.array([1, gepeng, 1]) * G.uniform(.3, .62); u = d + G.normal(size=3) * .35 + np.array([0, .25, 0]); u /= np.linalg.norm(u); w = np.cross(u, G.normal(size=3)); w /= np.linalg.norm(w); z = q * G.uniform(.95, 1.25); dalam = np.linalg.norm((o + u * z * .5 - tg) / rad); K.lembar(o - u * z * .2, u, w * z * .5, z, 'mangga', lambda v: (v - tg) * np.array([1, 1.15, 1]) + np.array([0, rad * .22, 0]), (.3 + .2 * min(1, dalam), .55 + .5 * min(1, dalam) * (.6 + .4 * (d[1] > -.1))), 1)
+    tulis(n, {'gkota': K.ambil()})
+def tanamankota():
+    pohonkota('mangga1', 5.4, 2.35, 5); pohonkota('mangga2', 6.2, 2.1, 12, .95)
+    for nm, H, lk, sd in (('kelapa1', 7.4, 1.3, 2), ('kelapa2', 6.2, .5, 6)):
+        G = np.random.default_rng(sd); K = Kartu2(); pt = [np.array([lk * t ** 1.7, H * t - .15 * (t == 0), .12 * math.sin(t * 3)]) for t in np.linspace(0, 1, 9)]; K.batang2(pt, [.27, .175, .15, .14, .13, .125, .12, .12, .15], 'kkelapa', 8, 6., (.6, .95)); c = pt[-1]
+        for i in range(21): t = i / 20; K.pelepah(c + np.array([0, .05, 0]), i * 2.39996 + G.normal() * .1, 1.25 - 1.45 * t + G.normal() * .07, G.uniform(2.9, 3.5) * (1 if t > .15 else .8), G.uniform(.46, .56), 'kelapa', 5, .42 + .35 * t, 1.15 + .35 * t, (.55 + .1 * (1 - t), 1.06 - .32 * t), G.normal() * .25)
+        ico = [np.array(v) / 1.902 for v in ((-1, 1.618, 0), (1, 1.618, 0), (-1, -1.618, 0), (1, -1.618, 0), (0, -1, 1.618), (0, 1, 1.618), (0, -1, -1.618), (0, 1, -1.618), (1.618, 0, -1), (1.618, 0, 1), (-1.618, 0, -1), (-1.618, 0, 1))]; fc = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+        for i in range(6): a = i * 1.05; k = len(K.P); o = c + np.array([math.cos(a) * .24, -.2 - .07 * (i % 2), math.sin(a) * .24]); [(K.P.append(o + v * np.array([.125, .155, .125])), K.N.append(v), K.U.append((.968 + v[0] * .012, .035 + v[1] * .012)), K.A.append(.75 + .2 * v[1])) for v in ico]; [K.I.extend([k + f[0], k + f[1], k + f[2]]) for f in fc]
+        tulis(nm, {'gkota': K.ambil()})
+    G = np.random.default_rng(4); K = Kartu2()
+    for q, (x, z, h) in enumerate(((0, 0, 2.7), (.85, .35, 2.0), (-.5, .8, 1.45))):
+        l = G.normal(size=2) * .15; pt = [np.array([x + l[0] * t, h * t - .1 * (t == 0), z + l[1] * t]) for t in np.linspace(0, 1, 4)]; K.batang2(pt, [.17, .135, .115, .07], 'kbambu', 7, .6, (.5, .85)); n = 9
+        for i in range(n): t = i / (n - 1); K.pelepah(pt[-1] - np.array([0, .12 * t, 0]), i * 2.4 + q, 1.42 - 1.0 * t + G.normal() * .08, (2.25 - .35 * (q == 2)) * G.uniform(.85, 1.08) * (h / 2.7) ** .35, .46 * (h / 2.7) ** .3, 'pisang', 5, .22 + .5 * t, 1.25 + .5 * t, (.55, 1.05 - .28 * t), G.normal() * .5)
+    tulis('pisang1', {'gkota': K.ambil()}); G = np.random.default_rng(9); K = Kartu2()
+    for q in range(12):
+        a = q * 2.4; rr = .16 + .1 * math.sqrt(q) ; b = np.array([math.cos(a) * rr * 1.6, -.1, math.sin(a) * rr * 1.6]); H = G.uniform(5.6, 8.4); ln = G.uniform(.9, 2.4); o = np.array([math.cos(a + G.normal() * .4), 0, math.sin(a + G.normal() * .4)]); at = lambda t: b + np.array([0, H * (t - .16 * t ** 3), 0]) + o * ln * t ** 2.3; K.batang2([at(t) for t in np.linspace(0, 1, 6)], [.05, .05, .046, .04, .03, .012], 'kbambu', 5, 4., (.45, .85))
+        for i in range(9): t = .3 + .7 * i / 8; g = G.uniform(0, 6.3); d = np.array([math.cos(g), .25, math.sin(g)]) + o * .5 * t; d /= np.linalg.norm(d); w = np.cross(d, [0, 1., 0]) * math.cos(.6) + np.array([0, .5, 0]) * G.uniform(-1, 1); w /= np.linalg.norm(w); z = G.uniform(1.0, 1.5) * (1.1 - .25 * t); K.lembar(at(t), d, w * z * .5, z, 'bambu', lambda v: v - np.array([0, H * .5, 0]) + np.array([0, 2.5, 0]), (.5, .72 + .33 * t), 2, .4)
+    tulis('bambu1', {'gkota': K.ambil()}); K = Kartu2()
+    for a in (.25, 1.3, 2.35): s = np.array([math.cos(a), 0, math.sin(a)]); K.lembar(np.array([0, -.05, 0]), np.array([0, 1., 0]), s * .55, .82, 'padi', lambda c: np.array([c[0] * .3, 1., c[2] * .3]), (.42, 1.05), 1)
+    tulis('padi', {'gkota': K.ambil()})
+F_ = dict(r_pinus=r_pinus, r_teh=r_teh, r_rumput=r_rumput, r_pakis=r_pakis, t_tebing=t_tebing, t_rumputan=t_rumputan, t_kulit=t_kulit, atlas=atlas, pinus1=lambda: pohon('pinus1', 15, .36, 2.7, 4), pinus2=lambda: pohon('pinus2', 12, .16, 3.0, 9, .55), semak=semak, batu=batu, pagar=pagar, r_mangga=r_mangga, r_kelapa=r_kelapa, r_pisang=r_pisang, r_bambu=r_bambu, r_padi=r_padi, atlas2=atlas2, tanamankota=tanamankota, gunung=gunung)
+for k in sys.argv[1].split(','): F_[k]()

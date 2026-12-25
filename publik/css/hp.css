@@ -1,0 +1,57 @@
+/* ===== Tata letak layar sentuh. Semua ukuran HP, tegak dan miring. Diuji pakai pengecek timpa-timpaan ===== */
+/* --at: batas bawah blok atas, --tb: batas bawah petunjuk tengah. Dua-duanya diukur di layar.js */
+body.touch{--ki:max(8px,env(safe-area-inset-left));--ka:max(8px,env(safe-area-inset-right));--ba:max(10px,env(safe-area-inset-bottom));--ats:max(8px,env(safe-area-inset-top))}
+#laju{display:none}.touch #dial,.touch #desk,.touch #bPeta,.touch #bKam,.touch #bMusik,.touch #rek:not(.nyala),.touch #prompt kbd,.touch #info #rep{display:none!important}
+/* laju ringkas, tepat di atas pedal */
+.touch #laju{position:absolute;right:var(--ka);bottom:calc(var(--ba) + var(--ped) + 8px);display:grid;grid-template-columns:auto auto 1fr;align-items:baseline;gap:0 5px;width:146px;box-sizing:border-box;height:44px;padding:4px 10px 0;background:rgba(10,11,13,.78);color:#f6f1e6}.touch.sinema #laju,.touch.stikan #laju{display:none}
+#laju b{font:italic 800 33px/1 var(--ttl);min-width:1.55em;text-align:right;font-variant-numeric:tabular-nums}#laju span{font:600 14px/1 "Barlow Condensed",Barlow,sans-serif;color:#cfc8b8}#laju em{font:italic 800 24px/1 var(--ttl);color:#ffa01e;text-align:right;font-style:italic}#laju i{position:absolute;left:0;bottom:0;height:3px;width:100%;transform-origin:0 0;background:#ff7a1e}#laju i.nos{bottom:3px;background:#4fb8ff}
+/* blok kiri atas */
+body.touch #info{transform:none;left:var(--ki);top:var(--ats);width:158px;padding:7px 10px 8px;box-sizing:border-box}.touch #uang{font-size:25px!important}.touch #info>p{display:block;font-size:14px;margin:2px 0 3px}.touch #info .gauge,.touch #gBen{min-height:0;padding:3px 0;font-size:14px}.touch #gBen{min-height:26px}.touch #wajib{font-size:13px;padding:2px 0;min-height:0;margin:0}.touch #wajib .bar{display:none}
+.touch #pax h3{margin:4px 0 0;padding-top:4px;font-size:14px}.touch #pax button{grid-template-columns:22px 1fr auto;gap:6px;min-height:28px;padding:1px 3px;font-size:14px}.touch #pax button b{line-height:21px}.touch #pax button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.touch #pax em{font-size:13px}.touch #pax button~button{display:none}.touch #mbB{min-height:30px;margin-top:5px;font-size:14px;padding:0 7px}
+/* blok kanan atas: peta kecil (ketuk buat peta besar) dan tiga tombol */
+body.touch #right{transform:none;right:var(--ka);top:var(--ats);width:146px}.touch #mini{width:104px;height:104px;margin:0 0 0 auto;border-radius:50%}body.touch #btns{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}body.touch #btns button{width:auto;height:44px;min-width:0}.touch #btns small{font-size:12px!important}.touch #btns svg{width:20px!important;height:20px!important}body.touch[data-lv="0"] #btns,body.touch[data-lv="1"] #btns{grid-auto-flow:column;grid-template-columns:none;justify-content:end;grid-auto-columns:45px}
+/* petunjuk tengah */
+body.touch #mid{gap:5px;pointer-events:none}.touch #mid>*{margin:0!important}.touch #mid button{pointer-events:auto}body.touch #belok{min-width:0;max-width:100%;padding:3px 12px 3px 8px;gap:0 9px;box-sizing:border-box}.touch #belok svg{width:32px;height:32px}.touch #belok b{font-size:18px}.touch #belok i,.touch #belok span{font-size:13px;display:block;max-width:34vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.touch #belok em{font-size:19px}body.touch #misi{max-width:100%!important;padding:4px 10px;font-size:14px;box-sizing:border-box}.touch #mJ{font-size:15px}.touch #fokus button{min-height:36px;font-size:15px;padding:0 14px}.touch #race{padding:3px 12px;gap:10px}.touch #rPos{font-size:29px!important}.touch #wanted{padding:3px 10px;width:122px}.touch #wanted svg{width:23px;height:23px}.touch #tut{max-width:100%}
+/* tombol nyetir */
+body.touch{--ped:78px;--lb:70px}body.touch #touch{left:var(--ki);right:var(--ka);bottom:var(--ba);gap:6px}body.touch #touch button{width:var(--lb);height:72px}body.touch #touch .gas{height:var(--ped)}body.touch #touch .sm button{width:72px;height:44px;font-size:14px}
+/* yang nongol sebentar: tiap jenis punya tempat sendiri */
+.touch #jalan{left:var(--ki)!important;right:auto;top:auto!important;bottom:calc(var(--ba) + 82px)!important}.touch #jalan b{font-size:21px}.touch #jalan span{font-size:14px}
+.touch .say{transform:none!important;left:var(--ki);top:auto;bottom:calc(var(--ba) + 82px);max-width:min(230px,46vw);font-size:15px;padding:6px 10px;border-radius:3px}.touch #hud:has(.say:not([hidden])) #jalan{visibility:hidden}.touch #hud:has(#sayK:not([hidden])) #sayP{display:none}
+.touch #rek.nyala{top:auto;bottom:calc(var(--ba) + 134px);left:var(--ki);right:auto}
+body.touch #toast{top:calc(var(--tb,170px) + 6px);bottom:auto;padding:7px 14px;font-size:15px;line-height:1.25;box-sizing:border-box}
+body.touch #prompt{bottom:calc(var(--ba) + 56px);font-size:19px;min-height:44px;padding:8px 18px}
+.touch #obrol,.touch #telp{left:var(--ki)!important;top:var(--ats)!important;bottom:auto!important;grid-template-columns:54px 1fr}.touch #obrol img,.touch #telp img{width:54px}.touch #obrol p,.touch #telp p{font-size:14px;margin:2px 0 6px}.touch #obrol>div{padding:6px 9px 9px}.touch #obrol button{min-height:42px;font-size:15px}
+
+/* ---- miring ---- */
+@media(orientation:landscape){
+body.touch{--ped:92px}body.touch #mid{left:calc(var(--ki) + 166px);right:calc(var(--ka) + 154px);top:var(--ats)}
+.touch #obrol,.touch #telp{width:min(330px,43vw)}
+/* lagi ada yang ngajak ngomong: kotak uang minggir dulu, petunjuk geser ke kanan */
+body.touch:has(#obrol:not([hidden])) #info,body.touch:has(#telp:not([hidden])) #info{visibility:hidden}body.touch:has(#obrol:not([hidden])) #mid,body.touch:has(#telp:not([hidden])) #mid{left:calc(var(--ki) + min(330px,43vw) + 8px)}body.touch:has(#obrol:not([hidden])) :is(#fokus,#misi),body.touch:has(#telp:not([hidden])) :is(#fokus,#misi){display:none}
+body.touch #toast{left:calc(50% + 6px);max-width:min(440px,calc(100vw - 330px))}body.touch:has(#obrol:not([hidden])) #toast,body.touch:has(#telp:not([hidden])) #toast{left:auto;right:calc(var(--ka) + 154px);transform:none;max-width:calc(57vw - 178px)}
+body.touch #touch .sm{flex:0 1 auto;flex-wrap:nowrap}
+}
+@media(orientation:landscape) and (max-height:350px){body.touch{--ped:74px;--lb:62px}body.touch #touch button{height:64px}.touch #mini{width:78px;height:78px}body.touch #btns button{height:40px}.touch #fokus button{min-height:30px}.touch #laju{height:38px}#laju b{font-size:28px}body.touch #touch .sm button{width:64px;height:42px}.touch .say,.touch #jalan{bottom:calc(var(--ba) + 70px)!important}body.touch #info{padding:5px 8px 5px}.touch #info>p{margin:0}.touch #gBen{min-height:22px}.touch #pax h3{margin:1px 0 0;padding-top:2px}.touch #obrol p,.touch #telp p{font-size:13px;line-height:1.2}}
+@media(orientation:landscape) and (max-width:640px){.touch #misi #mX{max-width:26vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.touch #belok span,.touch #belok i{max-width:18vw}body.touch:has(#obrol:not([hidden])) #mid,body.touch:has(#telp:not([hidden])) #mid{display:none}}
+@media(orientation:landscape) and (min-height:561px){body.touch #info{width:200px}.touch #pax button~button{display:grid}.touch #pax button:nth-of-type(n+5){display:none}.touch #mini{width:146px;height:146px}body.touch #mid{left:calc(var(--ki) + 210px)}body.touch #touch button{width:84px;height:84px}body.touch #touch .sm button{width:84px;height:52px}body.touch{--ped:112px}.touch .say,.touch #jalan{bottom:calc(var(--ba) + 100px)!important}body.touch #prompt{bottom:calc(var(--ba) + 64px)}}
+
+/* ---- tegak ---- */
+@media(orientation:portrait){
+body.touch #mid{left:var(--ki);right:var(--ka);top:calc(var(--at,176px) + 6px);align-items:center}.touch #fokus{margin:0 auto!important}
+body.touch #touch .sm{flex:0 0 74px;flex-direction:column;flex-wrap:nowrap}body.touch{--lb:clamp(56px,16.5vw,70px)}body.touch #touch{gap:5px}body.touch #touch div{gap:5px}.touch #laju{width:calc(var(--lb) * 2 + 5px);grid-template-columns:auto auto 1fr;padding-inline:7px}
+body.touch #prompt{bottom:calc(var(--ba) + 158px)}.touch .say,.touch #jalan{bottom:calc(var(--ba) + 210px)!important}.touch .say{max-width:62vw}
+.touch #obrol,.touch #telp{top:auto!important;bottom:calc(var(--ba) + 210px)!important;width:calc(100vw - var(--ki) - var(--ka));box-sizing:border-box}body.touch:has(#obrol:not([hidden])) :is(.say,#jalan),body.touch:has(#telp:not([hidden])) :is(.say,#jalan){display:none}
+body.touch #toast{max-width:calc(100vw - 24px)}.touch #rek.nyala{bottom:calc(var(--ba) + 262px)}
+}
+@media(orientation:portrait) and (min-width:600px){body.touch #touch button{width:92px;height:92px}body.touch #touch .sm button{width:92px;height:48px}body.touch{--lb:92px;--ped:112px}body.touch #touch .sm{flex-basis:92px}}
+
+/* ---- saran miringin layar dan pasang di HP ---- */
+#saran{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(5,6,8,.9);color:#f6f1e6;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow:auto}#saran[hidden]{display:none}#saran>div{width:min(460px,100%);display:grid;gap:12px;justify-items:center;text-align:center}#saran h2{font:italic 800 36px/1 var(--ttl)}#saran p{font-size:18px;line-height:1.4;color:#ded7c8;max-width:34ch}#saran ol{margin:0;padding:0;list-style:none;display:grid;gap:8px;width:100%;text-align:left}#saran li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;background:rgba(255,255,255,.07);padding:9px 12px;font-size:17px;line-height:1.3}#saran li svg{width:32px;height:32px;fill:none;stroke:#ffb347;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;justify-self:center}#saran nav{display:grid;gap:8px;width:100%}#saran nav .btn{width:100%;min-height:52px}.putar{width:120px;height:120px;fill:none;stroke:#ffb347;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.putar g{transform-origin:60px 60px;animation:putarhp 2.6s ease-in-out infinite}@keyframes putarhp{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media(prefers-reduced-motion:reduce){.putar g{animation:none;transform:rotate(-90deg)}}
+@media(orientation:landscape) and (max-height:480px){#saran h2{font-size:28px}#saran>div{width:min(640px,100%);gap:8px}#saran nav{grid-auto-flow:column;grid-auto-columns:1fr}#saran li{padding:6px 10px;font-size:16px}#saran p{max-width:60ch;font-size:16px}}
+body.touch #toast{transition:opacity .2s,transform .2s}
+@media(orientation:portrait) and (max-height:720px){body.touch:has(#obrol:not([hidden])) :is(#fokus,#misi),body.touch:has(#telp:not([hidden])) :is(#fokus,#misi){display:none}}
+
+/* nama yang lagi ngomong, di semua layar */
+.say[data-n]:not([data-n=""])::before{content:attr(data-n);display:block;font:700 13px/1.1 "Barlow Condensed",Barlow,sans-serif;color:#a4480a;margin-bottom:1px}.say.p[data-n]::before{color:#5b2c00!important}
+.latih.ngobrol .say:not([hidden]){display:block!important}

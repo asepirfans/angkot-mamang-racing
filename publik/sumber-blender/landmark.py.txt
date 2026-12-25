@@ -1,0 +1,123 @@
+"""Bangunan khas tiap kota: Bandung, Garut, Tasikmalaya, Bekasi. Muka bangunan di z=0 menghadap jalan (+z)."""
+import sys, os; sys.argv = [sys.argv[0], ''] + sys.argv[1:]; sys.path.insert(0, os.path.dirname(__file__)); from rumah import *
+def lkg(P, x, y, z, w, h, m='kaca2', fr='putih', r=.08, n=9, d=.0):   # bukaan melengkung + kusen
+    pts = [(x - w / 2, y, z), (x - w / 2, y + h - w / 2, z)] + [(x - w / 2 * math.cos(math.pi * i / n), y + h - w / 2 + w / 2 * math.sin(math.pi * i / n), z) for i in range(1, n)] + [(x + w / 2, y + h - w / 2, z), (x + w / 2, y, z)]; P.append(obj(pts, [tuple(reversed(range(len(pts))))], m))
+    if fr: P.append(tube([(a, b, c + .05) for a, b, c in pts], r, fr, 6))
+def jdl(P, x, y, z, w, h, m='kaca2', fr='putih', sekat=2):   # jendela kotak berbingkai
+    P += [BX(x, y + h / 2, z, w, h, .05, m), BX(x, y - .05, z + .06, w + .24, .1, .22, fr, .02), BX(x, y + h + .05, z + .05, w + .2, .1, .18, fr, .02)] + [BX(x + s * (w / 2 + .05), y + h / 2, z + .05, .1, h, .16, fr) for s in (-1, 1)] + [BX(x - w / 2 + w * i / sekat, y + h / 2, z + .04, .05, h, .07, fr) for i in range(1, sekat)] + [BX(x, y + h * .66, z + .04, w, .05, .07, fr)]
+def bola(P, x, y, z, r, m): P.append(lathe([(0, -r)] + [(r * math.sin(math.pi * i / 8), -r * math.cos(math.pi * i / 8)) for i in range(1, 8)] + [(0, r)], m, 14, loc=(x, y, z)))
+def kubah(P, x, y, z, r, m, lancip=1.15, n=26): P += [lathe([(r * 1.04, -.02 * r), (r * 1.04, .06 * r)] + [(r * math.cos(t) ** .82, .06 * r + r * lancip * math.sin(t)) for t in np.linspace(0, 1.5, 9)] + [(.03 * r, r * lancip * 1.09)], m, n, loc=(x, y, z)), tube([(x, y + r * lancip, z), (x, y + r * lancip * 1.42, z)], .05, 'warna2', 6)]; bola(P, x, y + r * lancip * 1.3, z, .1 * r ** .5, 'warna2')
+def sate():
+    reset(); P = [BX(0, .5, -6.6, 25.6, 1, 11.6, 'batu', .05), BX(0, .3, .1, 7, .6, 2.2, 'semen', .03), BX(0, .12, .9, 8, .24, 2.4, 'semen', .03), BX(0, 4.4, -7, 24, 6.8, 9, 'putih')]
+    for s in (-1, 1):
+        for i in range(5):
+            x = s * (4.7 + i * 1.75); lkg(P, x, 1.15, -2.46, 1.2, 2.9, r=.09); jdl(P, x, 5.1, -2.47, 1.0, 1.7); P.append(BX(x + s * .875, 4.4, -2.4, .16, 6.6, .16, 'putih'))
+        P += [BX(s * 8, 4.45, -2.4, 9.2, .16, .3, 'putih', .02), BX(s * 8, 7.75, -2.3, 9.4, .3, .6, 'putih', .04), BX(s * 11.6, 4.7, -2.7, 1.6, 7.4, 1.6, 'putih', .04)]; lkg(P, s * 11.6, 1.2, -1.87, .9, 3, r=.07); limasan(P, s * 11.6 - .8, s * 11.6 + .8, -3.5, -1.9, 8.4, 9.5, .3, 5)
+        limasan(P, min(s * 3.6, s * 12), max(s * 3.6, s * 12), -11.5, -2.5, 7.9, 10.6, .7, 12)
+    P += [BX(0, 5.6, -5.4, 7.6, 9.2, 8, 'putih', .04), BX(0, 4.75, -1.2, 7.8, .3, .8, 'putih', .04), BX(0, 10.2, -5.3, 8.3, .35, 8.6, 'putih', .05), BX(0, 5.35, -1.0, 7.2, .1, .1, 'putih')] + [BX(-3.4 + i * .52, 5.05, -1.0, .12, .55, .12, 'putih') for i in range(14)]
+    for x in (-2.3, 0, 2.3): lkg(P, x, 1.05, -1.38, 1.65, 3.4, r=.12); lkg(P, x, 5.3, -1.38, 1.3, 3.2, r=.09); P.append(BX(x + 1.15, 5.4, -1.34, .3, 8.6, .3, 'putih', .03))
+    P.append(BX(-3.45, 5.4, -1.34, .3, 8.6, .3, 'putih', .03)); limasan(P, -3.8, 3.8, -9.3, -1.5, 10.35, 12.3, .5, 9); z = -5.4
+    for i, (w, y, h) in enumerate(((3.6, 11.4, 2.2), (2.7, 14.2, 1.5), (1.9, 16.4, 1.2))):   # menara bertumpang ala meru
+        P.append(BX(0, y + h / 2, z, w, h, w, 'putih', .03)); [lkg(P, a * w * .27, y + .35, z + w / 2 + .02, w * .2, h * .66, r=.04) for a in (-1, 0, 1)]; limasan(P, -w / 2, w / 2, z - w / 2, z + w / 2, y + h, y + h + .95, .55 - i * .08, 5, 'genteng')
+    P.append(tube([(0, 18.2, z), (0, 21.8, z)], .07, 'logam', 8)); [bola(P, 0, 18.9 + i * .46, z, .23 - i * .012, 'cat2') for i in range(6)]; simpan('sate', P, rays=10, dist=2.4, eye=(16, 7, 27), at=(0, 8, -5))
+def masjidraya():
+    reset(); P = [BX(0, .25, -6.5, 23, .5, 12.6, 'batu', .04), BX(0, 3.4, -7, 17, 5.8, 10, 'putih', .05), BX(0, 6.5, -6.9, 17.8, .4, 10.8, 'putih', .06), BX(0, 2.9, -1.35, 7.4, 5.2, 1.6, 'putih', .05), BX(0, 5.7, -1.2, 7.9, .4, 2, 'warna3', .04)]
+    for x in (-2.3, 0, 2.3): lkg(P, x, .5, -.53, 1.7, 4.2, 'daun', 'warna2', .08)
+    for s in (-1, 1):
+        for i in range(3): lkg(P, s * (5 + i * 1.5), .9, -1.98, 1.0, 4.2, 'kaca2', 'warna3', .07)
+        P += [BX(s * 6.4, 5.7, -1.95, 4.6, .3, .12, 'warna3')]; kubah(P, s * 6, 6.7, -4.6, 1.5, 'cat2', 1.1, 20); x = s * 10.6; P += [BX(x, 9.6, -4, 1.9, 18.4, 1.9, 'putih', .06)] + [BX(x, y, -4, 2.2, .26, 2.2, 'warna3' if k % 2 else 'putih', .03) for k, y in enumerate((2.2, 5.6, 9, 12.4, 15.8))]
+        for y in (3, 6.4, 9.8, 13.2): lkg(P, x, y, -3.03, .7, 2, 'kaca2', 'putih', .05)
+        P += [BX(x, 18.9, -4, 2.9, .35, 2.9, 'putih', .05), cyl(.95, 2, 'putih', 12, loc=(x, 20, -4))] + [tube([(x + 1.3 * math.cos(a), 19, -4 + 1.3 * math.sin(a)), (x + 1.3 * math.cos(a), 20.9, -4 + 1.3 * math.sin(a))], .08, 'putih', 6) for a in np.linspace(0, 6.28, 9)[:8]] + [cyl(1.6, .22, 'putih', 16, loc=(x, 21, -4))]; kubah(P, x, 21.1, -4, 1.25, 'cat2', 1.5, 18)
+    P.append(cyl(4.3, 1.1, 'putih', 28, loc=(0, 7.2, -7.2))); [lkg(P, 4.32 * math.sin(a), 6.8, -7.2 + 4.32 * math.cos(a), .5, .8, r=.03) for a in (-.6, -.3, 0, .3, .6)]; kubah(P, 0, 7.7, -7.2, 4.2, 'cat2', 1.02, 34); simpan('masjidraya', P, rays=10, dist=2.4, eye=(17, 7, 30), at=(0, 9, -5))
+def masjidtumpang():
+    reset(); P = [BX(0, .3, -6.5, 18, .6, 12.4, 'batu', .04), BX(0, 3, -7.3, 14, 4.8, 9, 'putih', .04), BX(0, .15, .2, 5, .3, 1.4, 'semen', .03)]
+    for x in (-6.4, -3.9, -1.5, 1.5, 3.9, 6.4): P += [lathe([(0, 0), (.27, 0), (.27, .25), (.17, .4), (.15, 3.1), (.26, 3.3), (.26, 3.5), (0, 3.5)], 'putih', 14, loc=(x, .6, -.9))]
+    for x in (-5.2, -2.6, 0, 2.6, 5.2): lkg(P, x, .65, -2.78, 1.4, 3.3 if x else 3.7, 'daun' if x in (0,) else 'kaca2', 'warna3', .07)
+    P += [BX(0, 4.2, -.9, 14, .3, .4, 'putih', .03), lereng((-7.8, 4.15, .35), (7.8, 4.15, .35), (-7.8, 5.3, -2.9), (7.8, 5.3, -2.9), 8)]; limasan(P, -7, 7, -11.8, -2.8, 5.4, 7.6, .9, 11); P.append(BX(0, 8, -7.3, 7.6, 1.5, 5.6, 'putih')); [jdl(P, x, 7.7, -4.48, 1.1, .7, sekat=3) for x in (-2.6, 0, 2.6)]; limasan(P, -3.8, 3.8, -10.1, -4.5, 8.7, 10.5, .8, 9); P.append(BX(0, 10.9, -7.3, 3, 1.2, 2.4, 'putih'))
+    limasan(P, -1.5, 1.5, -8.5, -6.1, 11.4, 13.2, .7, 7); P += [tube([(0, 13.1, -7.3), (0, 14.6, -7.3)], .06, 'warna2', 6)]; bola(P, 0, 13.6, -7.3, .22, 'warna2'); bola(P, 0, 14.2, -7.3, .14, 'warna2'); x = 10.3; P += [cyl(1.25, 9.6, 'putih', 8, 1.0, loc=(x, 4.8, -3.6)), cyl(1.7, .3, 'warna3', 8, loc=(x, 9.7, -3.6)), cyl(.75, 2, 'putih', 8, loc=(x, 10.8, -3.6)), cyl(1.4, .22, 'warna3', 8, loc=(x, 11.8, -3.6))] + [tube([(x + 1.35 * math.cos(a), 9.8, -3.6 + 1.35 * math.sin(a)), (x + 1.35 * math.cos(a), 10.6, -3.6 + 1.35 * math.sin(a))], .04, 'putih', 5) for a in np.linspace(0, 6.28, 13)[:12]]; kubah(P, x, 11.9, -3.6, 1.05, 'warna3', 1.25, 18); [lkg(P, x, y, -2.42 - y * .012, .5, 1.5, r=.04) for y in (1.4, 4.2, 7)]; simpan('masjidtumpang', P, rays=10, dist=2.2, eye=(15, 6, 24), at=(1, 6, -5))
+def deco(k):   # ruko tua ala Braga
+    reset(); W, H = 8.6, 8.2 if k == 1 else 7.4; P = [BX(0, H / 2, -5.4, W, H, 10.2, 'putih'), BX(0, .06, -.1, W, .12, .9, 'semen')]
+    if k == 1:   # art deco: sirip tegak, jendela lengkung, parapet bertangga
+        for x in (-2.75, 0, 2.75): lkg(P, x, .12, -.27, 2.1, 2.9, 'kaca2', 'kusen', .06); jdl(P, x, 4.5, -.28, 1.7, 2.1, fr='kusen', sekat=4); P.append(BX(x, 3.25, .45, 2.3, .06, 1.5, 'terpal', 0, (.28, 0, 0)))
+        for x in (-4.15, -1.38, 1.38, 4.15): P += [BX(x, H / 2 + .4, -.16, .34, H + .8, .34, 'putih', .04), BX(x, H + .95, -.16, .5, .3, .5, 'putih', .06)]
+        P += [BX(0, H + .3, -.25, W, .7, .3, 'putih', .03), BX(0, H + .9, -.25, 3.4, .7, .3, 'putih', .04), BX(0, H + 1.4, -.25, 1.8, .5, .3, 'putih', .04)] + [BX(0, y, -.2, W, .09, .22, 'warna1', .01) for y in (3.95, 7.2, 7.45)]
+        P += [lathe([(0, 0), (.62, 0), (.62, .12), (0, .12)], 'cat2', 24, 'z', (0, H + .95, -.12)), BX(0, H + 1.05, .03, .05, .34, .04, 'karet'), BX(.11, H + .95, .03, .26, .05, .04, 'karet')]
+    else:   # kolonial: gevel melengkung, atap genteng, jendela krepyak
+        for x in (-2.6, 2.6): jdl(P, x, .55, -.27, 2.3, 2.2, fr='kusen', sekat=3); P.append(BX(x, 3.05, .4, 2.6, .06, 1.4, 'terpal', 0, (.3, 0, 0)))
+        lkg(P, 0, .12, -.27, 1.5, 2.9, 'daun', 'putih', .1)
+        for x in (-2.75, 0, 2.75):
+            P += [BX(x, 5.2, -.28, .95, 1.9, .05, 'kaca2'), BX(x, 4.2, -.14, 2.2, .12, .36, 'putih', .02)] + [BX(x + s * .76, 5.2, -.2, .52, 1.95, .07, 'daun', .01) for s in (-1, 1)] + [BX(x + s * .76, 4.4 + j * .2, -.15, .42, .05, .05, 'daun') for s in (-1, 1) for j in range(9)]
+        P += [BX(0, 3.65, -.12, W + .1, .22, .34, 'putih', .03), BX(0, H, -.12, W + .2, .28, .44, 'putih', .04), pelana_(P, W, H)]; g = [(-3, H + .1), (-2.9, H + .8), (-2.2, H + 1.1), (-1.9, H + 1.9), (-1.1, H + 2.3), (-.8, H + 2.9), (0, H + 3.15)]; g = g + [(-x, y) for x, y in g[-2::-1]]; v = [(x, y, z) for z in (-.3, -.05) for x, y in g]; n = len(g); P.append(obj(v, [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)], 'putih')); P.append(tube([(x, y, -.05) for x, y in g], .09, 'putih', 6)); lkg(P, 0, H + .7, .0, .9, 1.5, 'kaca2', 'putih', .06)
+    simpan('deco%d' % k, [o for o in P if o], rays=10, dist=2, eye=(8, 4, 14), at=(0, 5, -3))
+def pelana_(P, W, H): pelana(P, -W / 2 + .3, W / 2 - .3, -10.3, -.5, H + .1, H + 2.7, .25, 11)
+def babancong():
+    reset(); P = [BX(0, .06, -7.5, 25, .12, 14, 'semen'), cyl(5.4, .5, 'batu', 28, loc=(0, .3, -7.5)), BX(0, .95, -7.5, 7, 1.3, 7, 'putih', .05), BX(0, 1.64, -7.5, 7.5, .14, 7.5, 'putih', .03)] + [BX(0, .18 + i * .26, -3.5 + (4 - i) * .32 - .9, 2.6, .26, .4, 'semen', .02) for i in range(6)]
+    for a in (-1, 1):
+        for b in (-1, 1): P += [lathe([(0, 0), (.34, 0), (.34, .3), (.22, .45), (.2, 2.9), (.34, 3.1), (.34, 3.3), (0, 3.3)], 'putih', 16, loc=(a * 2.9, 1.7, -7.5 + b * 2.9))]
+        P += [tube([(a * 2.9, 4.3 + .7 * math.sin(math.pi * i / 10), -7.5 - 2.7 + 5.4 * i / 10) for i in range(11)], .12, 'putih', 8), BX(a * 3.3, 2.2, -7.5, .1, .12, 6, 'putih')] + [BX(a * 3.3, 1.95, -10.4 + i * .53, .1, .5, .1, 'putih') for i in range(12)]
+    for z in (-4.6, -10.4): P.append(tube([(-2.7 + 5.4 * i / 10, 4.3 + .7 * math.sin(math.pi * i / 10), z) for i in range(11)], .12, 'putih', 8))
+    P.append(BX(0, 5.15, -7.5, 7.2, .3, 7.2, 'putih', .04)); limasan(P, -3.4, 3.4, -10.9, -4.1, 5.3, 7.6, .7, 10); P.append(BX(0, 7.9, -7.5, 1.4, .8, 1.4, 'putih', .03)); limasan(P, -.7, .7, -8.2, -6.8, 8.3, 9.2, .3, 4); P.append(tube([(0, 9.1, -7.5), (0, 10.2, -7.5)], .05, 'warna2', 6)); bola(P, 0, 9.5, -7.5, .16, 'warna2')
+    for s in (-1, 1):
+        for x in (6.5, 9, 11.5): P += [BX(s * x, .3, -1.6, 1.8, .5, .7, 'batu', .05), tube([(s * x, .4, -13), (s * x, 6.4, -13)], .05, 'putih', 6)]
+        P += [lathe([(0, 0), (.3, 0), (.12, .3), (.1, 3), (.16, 3.1), (0, 3.1)], 'logam', 10, loc=(s * 5, .12, -2.6)), lathe([(0, 0), (.22, .05), (.24, .3), (.1, .5), (0, .5)], 'lampu', 12, loc=(s * 5, 3.2, -2.6))]
+    simpan('babancong', P, rays=12, dist=1.8, eye=(11, 5, 12), at=(0, 3.5, -7))
+def naga():   # rumah Kampung Naga: panggung, dinding putih, atap ijuk julang ngapak
+    reset(); P = []; y = .75; P += [BX(a, .3, b, .4, .6, .4, 'batu', .06) for a in (-3.2, 0, 3.2) for b in (-1.7, -4.4, -7)] + [BX(0, y, -4.35, 7.2, .16, 6.2, 'kayu', .01), BX(0, .35, -.75, 1.6, .16, .6, 'batu', .04), BX(0, .62, -1.05, 1.4, .14, .4, 'kayu', .02)]
+    for (x, z, w, d) in ((0, -1.5, 6.8, .1), (0, -7.2, 6.8, .1), (-3.4, -4.35, .1, 5.7), (3.4, -4.35, .1, 5.7)): P.append(BX(x, y + 1.35, z, w, 2.55, d, 'putih'))
+    P += [BX(x, y + 1.35, -1.44, .13, 2.6, .12, 'kayu', .01) for x in (-3.4, -1.7, 0, 1.7, 3.4)] + [BX(0, y + 2.62, -1.44, 7, .13, .14, 'kayu', .01), BX(0, y + 1.1, -1.43, 6.8, .07, .1, 'kayu')]; pintu(P, -.85, y + .08, -1.42, .8, 1.85); pintu(P, .85, y + .08, -1.42, .8, 1.85); [P.append(BX(x, y + 1.75, -1.42, 1.1, .75, .05, 'bilik')) for x in (-2.55, 2.55)]
+    zc = -4.35; yb, yt = y + 2.45, y + 5.6
+    for s in (-1, 1): P += [lereng((-s * 4.3, yb, zc + s * 3.9), (s * 4.3, yb, zc + s * 3.9), (-s * 4.5, yt, zc), (s * 4.5, yt, zc), 13, 'ijuk', .07)]
+    for s in (-1, 1):
+        for f in (0, 1): P.append(obj([(s * 3.75, yb + .1, zc - 3.2), (s * 3.75, yb + .1, zc + 3.2), (s * 3.75, yt - .2, zc)], [(0, 1, 2) if f else (2, 1, 0)], 'bilik'))
+        P += [tube([(s * 4.45, yt - .9, zc + k * 1.15), (s * 4.55, yt, zc), (s * 4.7, yt + .85, zc - k * .75)], .06, 'kayu', 6) for k in (-1, 1)] + [lereng((-s * 5.3, yb - .75, zc + s * 5.0), (s * 5.3, yb - .75, zc + s * 5.0), (-s * 4.3, yb + .12, zc + s * 3.6), (s * 4.3, yb + .12, zc + s * 3.6), 4, 'ijuk', .06)]
+    P.append(tube([(-4.5, yt + .06, zc), (4.5, yt + .06, zc)], .17, 'ijuk', 8)); simpan('naga', P, rays=14, dist=1.6, eye=(8, 3.4, 9), at=(0, 2.6, -4))
+def payung():   # payung geulis, garis tengah 1.3 m
+    reset(); n = 16; R = .65; P = [tube([(0, -.62, 0), (0, .3, 0)], .014, 'bambu', 7), cyl(.035, .09, 'warna1', 10, .012, loc=(0, .3, 0))]; pr = [(.03, .27), (.2, .235), (.4, .16), (.58, .05), (R, -.02)]
+    for i in range(n):
+        a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; v = []
+        for r, y in pr:
+            for a in (a0, (a0 + a1) / 2, a1): q = .975 if a not in (a0, a1) else 1; v.append((r * q * math.cos(a), y - (0 if q == 1 else .008), r * q * math.sin(a)))
+        f = [(j * 3 + k, j * 3 + k + 1, j * 3 + k + 4, j * 3 + k + 3) for j in range(4) for k in range(2)]; mt = ['terpal'] * 4 + ['cat2', 'cat2', 'terpal', 'terpal']; o = obj(v, f, ['terpal', 'cat2'], 'p', [1 if t == 'cat2' else 0 for t in mt]); P.append(o); P.append(tube([(.03 * math.cos(a0), .05, .03 * math.sin(a0)), (.42 * math.cos(a0), .13, .42 * math.sin(a0))], .005, 'bambu', 4))
+    simpan('payung', P, rays=8, dist=.5, eye=(1.2, .7, 1.4), at=(0, .1, 0))
+def jembatan():   # gerbang lengkung + kabel, melintang di atas jalan (x = melintang jalan, z = searah jalan)
+    reset(); P = []
+    for s in (-1, 1):
+        L = [(-10.2 * math.cos(math.pi * i / 28), .2 + 17.5 * math.sin(math.pi * i / 28) ** .8, s * (4.2 - 3.2 * math.sin(math.pi * i / 28))) for i in range(29)]; P += [tube(L, .52, 'cat2', 8, sq=.7), tube([(x * .985, y - .35, z) for x, y, z in L[2:-2]], .14, 'warna2', 6)]
+        for i in range(4, 25, 2): x, y, z = L[i]; P.append(tube([(x, y, z), (math.copysign(9.7, x) if abs(x) > .5 else 0, 1.2 if abs(x) > .5 else 7.4, s * (7 + abs(14 - i) * 1.1))], .035, 'putih', 5)) if abs(x) > .5 else None
+        P += [BX(k * 10.2, .55, s * 4.2, 1.7, 1.1, 2, 'semen', .08) for k in (-1, 1)] + [BX(k * 9.9, .5, 0, .35, 1, 34, 'semen', .04) for k in (-1, 1) if s > 0]
+    P += [tube([(-1.6 * a, 17.2, b) for b in (-1, 1)], .12, 'cat2', 6) for a in (-1, 0, 1)]; simpan('jembatan', P, rays=8, dist=1.6, eye=(18, 6, 26), at=(0, 8, 0))
+def lrt():   # rel layang, satu bentang 17.5 m; tiang kiri-kanan di trotoar
+    reset(); P = [BX(0, 9.25, 0, 5.6, .35, 17.5, 'semen', .02), BX(0, 8.7, 0, 3.2, .9, 17.5, 'semen', .05), BX(-2.75, 9.85, 0, .22, 1.0, 17.5, 'semen', .02), BX(2.75, 9.85, 0, .22, 1.0, 17.5, 'semen', .02), BX(0, 7.75, 0, 18.6, 1.1, 1.5, 'semen', .08)] + [BX(x, 9.5, 0, .09, .14, 17.5, 'logam') for x in (-1.9, -.8, .8, 1.9)] + [BX(s * 8.9, 3.8, 0, .95, 7.6, .95, 'semen', .09) for s in (-1, 1)] + [BX(s * 8.9, .8, 0, 1.0, .35, 1.0, 'warna2', .03) for s in (-1, 1)] + [tube([(s * 2.75, 10.3, 0), (s * 2.75, 13.4, 0), (0, 13.7, 0)], .06, 'logam', 6) for s in (-1, 1)]
+    simpan('lrt', P, rays=8, dist=1.8, eye=(14, 5, 18), at=(0, 6, 0))
+def pabrik():
+    reset(); W = 22; P = [BX(0, 3, -7.2, W, 6, 11.4, 'dinding'), BX(0, .6, -1.45, W + .1, 1.2, .12, 'batu'), BX(0, .06, -.6, W, .12, 1.8, 'semen')]; n = 5; w = W / n
+    for i in range(n):
+        x = -W / 2 + i * w; v = [(x, 6, z) for z in (-1.5, -12.9)] + [(x + w, 6, z) for z in (-1.5, -12.9)] + [(x + .1, 8.4, z) for z in (-1.4, -13)]; P += [lereng((x + w + .05, 6.02, -1.2), (x + w + .05, 6.02, -13.1), (x, 8.5, -1.2), (x, 8.5, -13.1), 6, 'seng', .04), obj([v[0], v[1], v[5], v[4]], [(0, 1, 2, 3)], 'kaca2'), obj([v[0], v[2], v[4]], [(0, 1, 2)], 'dinding'), obj([v[1], v[3], v[5]], [(0, 2, 1)], 'dinding')]
+    for x in (-7.5, 0, 7.5): P += [BX(x, 2.1, -1.46, 4, 4, .1, 'logam', .01), BX(x, 4.3, -1.1, 4.4, .12, 1.1, 'seng')] + [BX(x, .3 + j * .32, -1.38, 3.9, .05, .06, 'logam') for j in range(12)]
+    for x in (-3.8, 3.8): jdl(P, x, 2.6, -1.47, 2.4, 1.2, fr='logam', sekat=4)
+    for x, h in ((-8.5, 19), (-6, 16.5)): P += [lathe([(0, 0), (.95, 0), (.62, h), (.72, h), (.72, h + .3), (.5, h + .3), (.45, h - .5), (0, h - .5)], 'cat2', 18, loc=(x, 0, -14.2))] + [cyl(.93 - .33 * y / h, .9, 'warna1', 18, loc=(x, y, -14.2)) for y in (h - 1.2, h - 3.4, h - 5.6)]
+    P += [cyl(1.5, 5.4, 'cat2', 20, loc=(9.6, 2.7, -14.4)), cyl(1.5, .7, 'logam', 20, .3, loc=(9.6, 5.75, -14.4)), tube([(9.6, 4.6, -13), (9.6, 7.2, -12.4), (-6, 7.2, -12.6), (-6, 9, -13.8)], .2, 'logam', 8)]; simpan('pabrik', P, rays=9, dist=2.2, eye=(16, 7, 22), at=(0, 5, -6))
+def apart():
+    reset(); W, D, F, h = 13, 9.6, 11, 3.0; H = F * h + 4.2; P = [BX(0, H / 2, -6.6, W, H, D, 'dinding'), BX(0, 2.1, -5.9, W + 2, 4.2, D + 1.8, 'putih', .05), BX(0, 4.3, -5.7, W + 2.6, .35, D + 2.8, 'semen', .04)] + [BX(-5.6 + i * 2.25, 1.9, -.98, 1.9, 3, .06, 'kaca2') for i in range(6)] + [BX(0, 3.6, -.5, 5, .2, 2, 'warna4', .03)]
+    for f in range(F):
+        y = 4.4 + f * h
+        for x in (-4.9, -1.65, 1.65, 4.9): P += [BX(x, y + 1.35, -1.76, 2.2, 2.1, .06, 'kaca2'), BX(x, y + .12, -1.25, 2.6, .16, 1.1, 'putih', .02), BX(x, y + .62, -.74, 2.6, .95, .07, 'kaca2'), BX(x, y + 1.13, -.74, 2.65, .06, .1, 'logam')]
+        for s in (-1, 1): P += [BX(s * (W / 2 + .02), y + 1.4, z, .06, 1.3, 1.5, 'kaca2') for z in (-4, -7, -9.6)]
+    P += [BX(x, H / 2 + 2, -1.62, .5, H - 4, .35, 'warna4' if x == 0 else 'putih', .03) for x in (-6.5, -3.27, 0, 3.27, 6.5)] + [BX(0, H + .5, -6.6, W + .3, 1, D + .3, 'putih', .05), BX(2, H + 2, -7, 5, 2.6, 4, 'putih', .05), tube([(2, H + 3, -7), (2, H + 8, -7)], .06, 'logam', 6)]; simpan('apart', P, rays=7, dist=2.4, eye=(24, 14, 34), at=(0, 17, -5))
+def stadion():
+    reset(); P = []; n = 22; R = 21; C = -R - 1; ang = [math.radians(-36 + 72 * i / n) for i in range(n + 1)]; pt = lambda a, r, y: (r * math.sin(a), y, C + r * math.cos(a) * 1.0)
+    for a, b in zip(ang, ang[1:]): P += [obj([pt(a, R, .2), pt(b, R, .2), pt(b, R + .5, 7.6), pt(a, R + .5, 7.6)], [(0, 1, 2, 3)], 'putih'), obj([pt(a, R + .55, 7.6), pt(b, R + .55, 7.6), pt(b, R + .7, 8.4), pt(a, R + .7, 8.4)], [(0, 1, 2, 3)], 'warna3'), obj([pt(a, R + 1.2, 10.8), pt(b, R + 1.2, 10.8), pt(b, R - 6, 12.4), pt(a, R - 6, 12.4)], [(0, 1, 2, 3), (3, 2, 1, 0)], 'cat2')]
+    for i, a in enumerate(ang):
+        P.append(tube([pt(a, R + 1.3, 0), pt(a, R + .9, 8), pt(a, R + 1.2, 10.8), pt(a, R - 6, 12.4)], .17, 'cat2', 7))
+        if i % 2 and 4 < i < 18: q = pt(a, R + .16, 0); P.append(BX(q[0], 1.7, q[2] + .05, 1.7, 2.8, .1, 'kaca2', 0, (0, a, 0)))
+        if i < n: b = ang[i + 1]; P.append(tube([pt(a, R + .65, 2.2), pt(b, R + .75, 7.4)], .08, 'warna3', 5)); P.append(tube([pt(b, R + .65, 2.2), pt(a, R + .75, 7.4)], .08, 'warna3', 5))
+    for x in (-12, 12): P += [tube([(x, 0, -11), (x, 19, -11)], .28, 'logam', 8), BX(x, 19.6, -10.7, 4.2, 2.6, .3, 'logam', .03)] + [cyl(.3, .16, 'lampu', 10, axis='z', loc=(x - 1.5 + a, 18.9 + b * .75, -10.5)) for a in range(4) for b in range(3)]
+    simpan('stadion', P, rays=8, dist=2.4, eye=(18, 7, 24), at=(0, 6, -5))
+def juang():   # gedung putih dua lantai ala Gedung Juang Tambun
+    reset(); P = [BX(0, .3, -6, 17.6, .6, 11, 'batu', .04), BX(0, 4.3, -6.6, 16, 7.6, 8.6, 'putih', .04), BX(0, .18, .2, 6, .36, 1.6, 'semen', .03), BX(0, 8.4, -6.4, 17, .5, 9.6, 'putih', .06), BX(0, 9, -2.1, 17, .8, .3, 'putih', .04), BX(0, 9.9, -2.1, 5.4, 1.4, .34, 'putih', .06), BX(0, 4.55, -1.4, 16.6, .3, 2, 'putih', .04)]
+    for x in (-7.6, -4.6, -1.7, 1.7, 4.6, 7.6): P += [BX(x, 2.5, -.75, .7, 3.9, .7, 'putih', .05), BX(x, 6.5, -.75, .55, 3.7, .55, 'putih', .04)]
+    for x in (-6.1, -3.15, 0, 3.15, 6.1): lkg(P, x, .65, -2.27, 1.5, 3.2, 'daun' if x == 0 else 'kaca2'); lkg(P, x, 5.0, -2.27, 1.4, 2.8); P += [BX(x, 5.3, -.75, 2.6, .1, .1, 'putih')] + [BX(x - 1.1 + i * .31, 5.0, -.75, .09, .6, .09, 'putih') for i in range(8)]
+    simpan('juang', P, rays=10, dist=2, eye=(12, 5, 20), at=(0, 5, -4))
+F_ = dict(sate=sate, masjidraya=masjidraya, masjidtumpang=masjidtumpang, deco1=lambda: deco(1), deco2=lambda: deco(2), babancong=babancong, naga=naga, payung=payung, jembatan=jembatan, lrt=lrt, pabrik=pabrik, apart=apart, stadion=stadion, juang=juang)
+if __name__ == '__main__':
+    for k in (sys.argv[2] if len(sys.argv) > 2 else ','.join(F_)).split(','): F_[k]()

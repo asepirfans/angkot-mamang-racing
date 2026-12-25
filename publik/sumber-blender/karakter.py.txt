@@ -1,0 +1,185 @@
+"""Varian lokal di atas karakter Rocketbox: aksesori dimodel/disimulasikan di Blender, tekstur diwarnai ulang."""
+import sys, os, time; sys.path.insert(0, os.path.dirname(__file__)); from kit import *; from mobil import loft, spline
+from PIL import Image; A = '/home/user/angkot-simulator/assets/'; SB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sumber/'); SRC = SB + 'orang.json'; cari = lambda f: SB + f if os.path.exists(SB + f) else A + f; T0 = time.time(); D = {a['id']: a for a in json.load(open(SRC))}
+u = lambda s, t: np.frombuffer(base64.b64decode(s), t); b64 = lambda x: base64.b64encode(np.ascontiguousarray(x).tobytes()).decode()
+class Av:
+    def __init__(s, i):
+        a = D[i]; s.a = a; s.P = u(a['p'], '<i2').reshape(-1, 3) * a['s']; s.N = u(a['n'], 'i1').reshape(-1, 3) / 127; s.U = u(a['u'], '<u2').reshape(-1, 2) / 65535; s.I = u(a['si'], 'u1').reshape(-1, 4); s.W = u(a['sw'], 'u1').reshape(-1, 4); s.T = [u(t, '<u2').reshape(-1, 3) for t in a['i']]; s.bn = [b[0] for b in a['bones']]; s.add = []; s.H = s.P[(s.W[:, 0] > 128) & (s.I[:, 0] == s.bn.index('Head'))]
+        s.tex = Image.open(cari(i + '.webp')).convert('RGBA'); s.px = np.asarray(s.tex).astype(np.float32) / 255
+        # tengkorak: buang rambut lepas, pakai persentil
+        s.top = np.percentile(s.H[:, 1], 99.7); f = s.H[(s.H[:, 1] > s.top - .13)]; s.cz = (np.percentile(f[:, 2], 2) + np.percentile(f[:, 2], 98)) / 2; s.rx = np.percentile(abs(f[:, 0]), 98); s.rz = (np.percentile(f[:, 2], 98) - np.percentile(f[:, 2], 2)) / 2; s.neck = s.wpos('Neck')[1]
+    def wpos(s, n):
+        from mathutils import Quaternion
+        def w(i):
+            b = s.a['bones'][i]; L = Matrix.Translation(b[2:5]) @ Quaternion((b[8], b[5], b[6], b[7])).to_matrix().to_4x4(); return w(b[1]) @ L if b[1] >= 0 else L
+        return w(s.bn.index(n)).to_translation()
+    def body(s): return obj([tuple(p) for p in s.P], [tuple(int(k) for k in t) for t in s.T[0]], 'badan')
+    def drop(s, f): m = [~f(s.U[t].mean(1)) for t in s.T]; s.T = [t[k] for t, k in zip(s.T, m)]
+    def put(s, o, uvf, bone=None, wf=None, ang=40):
+        """tempel objek: uvf(P)->uv atlas; bone = nama tulang tunggal atau wf(P)->(idx4,w4)"""
+        smooth(o, ang); me = o.data; me.calc_loop_triangles(); co = np.array([v.co[:] for v in me.vertices]); co = np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1); cn = np.array([c.vector[:] for c in me.corner_normals]); cn = np.stack([cn[:, 0], cn[:, 2], -cn[:, 1]], 1); lv = np.array([l.vertex_index for l in me.loops]); L = np.array([t.loops[:] for t in me.loop_triangles]); P = co[lv]; key = np.concatenate([lv[:, None], np.round(cn * 14)], 1).astype(int); _, idx, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1); P, N = P[idx], cn[idx]; n = len(P)
+        if bone: I = np.zeros((n, 4), int); I[:, 0] = s.bn.index(bone); W = np.zeros((n, 4), int); W[:, 0] = 255
+        else: I, W = wf(P)
+        s.add.append((P, N, uvf(P), I, W, inv[L])); kill(o)
+    def near(s, P, k=6):   # bobot tulang dipinjam dari kulit terdekat, dirata-rata biar halus
+        from mathutils.kdtree import KDTree
+        t = KDTree(len(s.P)); [t.insert(p, i) for i, p in enumerate(s.P)]; t.balance(); I, W = [], []
+        for p in P:
+            w = {}
+            for c, i, d in t.find_n(p, k):
+                for a, b in zip(s.I[i], s.W[i]):
+                    if b: w[int(a)] = w.get(int(a), 0) + float(b) / (d + .01)
+            e = sorted(w.items(), key=lambda q: -q[1])[:4]; e += [(0, 0)] * (4 - len(e)); t_ = sum(q[1] for q in e); I.append([q[0] for q in e]); W.append([round(q[1] / t_ * 255) for q in e])
+        return np.array(I), np.array(W)
+    def ymap(s):   # tinggi & posisi 3D tiap piksel tekstur badan
+        H, W = 1024, 1024; M = np.full((H, W, 3), np.nan, np.float32); uv = s.U.copy(); q = np.stack([uv[:, 0] * 2 * W, (1 - uv[:, 1]) * H], 1)
+        for t in s.T[0]:
+            if uv[t, 0].max() > .5: continue
+            a, b, c = q[t]; x0, y0 = np.floor(np.min([a, b, c], 0) - 2).astype(int).clip(0); x1, y1 = np.ceil(np.max([a, b, c], 0) + 3).astype(int); x1, y1 = min(W, x1), min(H, y1); X, Y = np.meshgrid(np.arange(x0, x1) + .5, np.arange(y0, y1) + .5); d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+            if abs(d) < 1e-6: continue
+            w1 = ((X - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (Y - a[1])) / d; w2 = ((b[0] - a[0]) * (Y - a[1]) - (X - a[0]) * (b[1] - a[1])) / d; m = (w1 > -.04) & (w2 > -.04) & (w1 + w2 < 1.04); p = s.P[t[0]] + w1[..., None] * (s.P[t[1]] - s.P[t[0]]) + w2[..., None] * (s.P[t[2]] - s.P[t[0]]); M[y0:y1, x0:x1][m] = p[m]
+        return M
+    def save(s, i):
+        P, N, U, I, W = [s.P], [s.N], [s.U], [s.I], [s.W]; T = [[s.T[0]], [s.T[1]]]; n = len(s.P)
+        for p, nn, uv, ii, w, t in s.add: P.append(p); N.append(nn); U.append(uv); I.append(ii); W.append(w); T[0].append(t + n); T[1].append(t + n); n += len(p)
+        P, N, U, I, W = map(np.concatenate, (P, N, U, I, W)); m = abs(P).max(); r = dict(s.a, id=i, s=float(m) / 32767, p=b64(np.round(P / m * 32767).astype('<i2')), n=b64(np.round(N * 127).astype('i1')), u=b64(np.round(U.clip(0, 1) * 65535).astype('<u2')), si=b64(I.astype('u1')), sw=b64(W.astype('u1')), i=[b64(np.concatenate(t).astype('<u2')) for t in T]); Image.fromarray((s.px.clip(0, 1) * 255).astype('u1')).save(A + i + '.webp', quality=82, method=5); im = Image.open(cari(s.a['id'] + '_n.webp')).convert('RGB'); 
+        im.save(A + i + '_n.webp', quality=80); D[i] = r; print(i, len(P), 'v', len(T[0][0]), '+', sum(len(t[5]) for t in s.add), round(time.time() - T0, 1), flush=True)
+# petak kain di sisi kanan atlas (x 1792-2048, y 0-768): 0-512 kain utama, 512-768 palet 4x4
+rng = np.random.default_rng(1)
+def kain(s, col, motif=None):
+    y, x = np.mgrid[0:512, 0:256]; w = .9 + .06 * np.sin(x * 1.6) * np.sin(y * 1.6) + .06 * rng.random((512, 256)); c = np.array(col)[None, None] * w[..., None]
+    if motif is not None: d = ((x % 32 - 16) ** 2 + (y % 32 - 16) ** 2); m = (d < 14) | ((d > 70) & (d < 100)); c = np.where(m[..., None], np.array(motif)[None, None] * w[..., None], c)
+    s.px[0:512, 1792:2048, :3] = c; s.px[0:768, 1792:2048, 3] = 1
+def pal(s, k, col, tex=0): y, x = np.mgrid[0:64, 0:64]; w = .93 + .1 * rng.random((64, 64)) + tex * np.sin(x * .8) * np.sin(y * .8); gy, gx = 512 + (k // 4) * 64, 1792 + (k % 4) * 64; s.px[gy:gy + 64, gx:gx + 64, :3] = np.array(col)[None, None] * w[..., None]; s.px[gy:gy + 64, gx:gx + 64, 3] = 1
+def uvpal(k, sc=1.6): cx, cy = (1792 + (k % 4) * 64 + 32) / 2048, 1 - (512 + (k // 4) * 64 + 32) / 1024; return lambda P: np.stack([cx + (((P[:, 0] + P[:, 2]) * sc) % .8 - .4) * 56 / 2048, cy + ((P[:, 1] * sc) % .8 - .4) * 56 / 1024], 1)
+SKIN = lambda r, g, b: (np.clip((r - g) * 12, 0, 1) * np.clip((g - b) * 12 + .4, 0, 1) * np.clip(((r - b) / (r + 1e-4) - .22) * 9, 0, 1))
+def recolor(s, sel, col, gain=1.0, M=None, motif=None, contrast=.9):
+    """ganti warna kain, lipatan (terang-gelap) dipertahankan"""
+    q = s.px[:, :1024, :3]; r, g, b = q[..., 0], q[..., 1], q[..., 2]; l = q @ np.array([.3, .59, .11], np.float32); m = sel(r, g, b, l, M).astype(np.float32); med = np.median(l[m > .5]) if (m > .5).any() else .5; t = (l / (med + 1e-4)) ** contrast * gain; c = np.array(col, np.float32)[None, None] * t[..., None]
+    if motif is not None:
+        P = np.nan_to_num(M); a, h = P[..., 0] + P[..., 2] * .6, P[..., 1]; f = 26; X, Y = a * f, h * f; k = np.floor(Y); X = X + .5 * (k % 2); dx, dy = X % 1 - .5, Y % 1 - .5; d = np.hypot(dx, dy); p1 = (d < .13) | ((d > .27) & (d < .34)) | (abs(np.sin(np.arctan2(dy, dx) * 4)) * .2 + .14 > d) & (d > .16); p2 = abs((X + Y) % 1 - .5) > .46; c = np.where(p1[..., None], np.array(motif)[None, None] * t[..., None], c); c = np.where((p2 & ~p1)[..., None], c * .55, c)
+    q[:] = q * (1 - m[..., None]) + np.clip(c, 0, 1) * m[..., None]
+def ukur(s, off=0.0, halus=2.2, rambut=True):
+    """bentuk kepala asli: jarak permukaan dari titik tengah tengkorak ke segala arah, dihaluskan. Dipakai buat 'menjahit' topi, peci, kerudung"""
+    from mathutils.bvhtree import BVHTree as BV
+    hb = s.bn.index('Head'); ok = np.array([(s.I[t] == hb)[s.W[t] > 100].any() if (s.W[t] > 100).any() else False for t in s.T[0]]); T = s.T[0][ok]
+    if not rambut: T = T[~(s.U[T].mean(1)[:, 0] > .5) | True]
+    bv = BV.FromPolygons([tuple(p) for p in s.P], [tuple(int(a) for a in t) for t in T]); H = s.P[np.unique(T)]; top = np.percentile(H[:, 1], 99.8); f = H[H[:, 1] > top - .12]; C = np.array([0, top - .105, (np.percentile(f[:, 2], 3) + np.percentile(f[:, 2], 97)) / 2]); nf, nt = 31, 72; R = np.full((nf, nt), np.nan)
+    for i in range(nf):
+        e = math.radians(-60 + 150 * i / (nf - 1))
+        for j in range(nt):
+            t = 2 * math.pi * j / nt; d = Vector((math.cos(e) * math.sin(t), math.sin(e), math.cos(e) * math.cos(t))); h = bv.ray_cast(Vector(C) + d * .35, -d, .34)
+            if h[0] is not None: R[i, j] = (h[0] - Vector(C)).length
+    for i in range(nf): R[i] = np.where(np.isnan(R[i]), np.nanmedian(R[i]) if not np.isnan(R[i]).all() else np.nan, R[i])
+    for i in range(nf - 1, -1, -1):
+        if np.isnan(R[i]).any(): R[i] = R[min(nf - 1, i + 1)]
+    for _ in range(int(halus * 4)): P = np.vstack([R[:1], R, R[-1:]]); R = .5 * R + .125 * (np.roll(R, 1, 1) + np.roll(R, -1, 1) + P[:-2] + P[2:])
+    def r(d):
+        d = np.asarray(d, float); d = d / (np.linalg.norm(d) + 1e-9); e = (math.degrees(math.asin(np.clip(d[1], -1, 1))) + 60) / 150 * (nf - 1); t = (math.atan2(d[0], d[2]) / (2 * math.pi)) % 1 * nt; i, j = int(np.clip(e, 0, nf - 1.001)), int(t) % nt; a, b = np.clip(e - i, 0, 1), t - int(t); i2, j2 = min(nf - 1, i + 1), (j + 1) % nt; return (R[i, j] * (1 - a) + R[i2, j] * a) * (1 - b) + (R[i, j2] * (1 - a) + R[i2, j2] * a) * b + off
+    s.C, s.puncak = C, C[1] + r((0, 1, 0)) - off; return r
+def lingkar(s, r, y, n):   # keliling kepala di ketinggian y
+    out = []
+    for i in range(n):
+        t = 2 * math.pi * i / n; k = .09
+        for _ in range(6): d = np.array([math.sin(t) * k, y - s.C[1], math.cos(t) * k]); k = max(.02, math.sqrt(max(1e-5, r(d) ** 2 - (y - s.C[1]) ** 2)))
+        out.append((math.sin(t) * k, y, s.C[2] + math.cos(t) * k))
+    return np.array(out)
+def peci(s, k=0, col=(.03, .03, .035)):
+    pal(s, k, col, .02); r = ukur(s, .0045); n = 40; y0, y1 = s.puncak - .086, s.puncak + .004; B = lingkar(s, r, y0, n); v = []
+    for h, e in ((0, 1.0), (.03, 1.012), (.3, 1.0), (.62, .985), (.95, .965), (1, .945), (.965, .90), (.955, .5), (.95, .02)):
+        for i in range(n): q = B[i]; t = 2 * math.pi * i / n; dep = math.cos(t); v.append((q[0] * e, y0 + (y1 - y0) * h + .010 * dep * (1 - h) * -0 + .006 * max(0, dep) * (1 - h), s.C[2] + (q[2] - s.C[2]) * e - .004 * h))
+    m = len(v) // n; f = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(m - 1) for i in range(n)] + [tuple(range((m - 1) * n, m * n))]; s.put(obj(v, f, 'x'), uvpal(k), 'Head', ang=50)
+def topi(s, k, col, visor=None, back=False, up=0):
+    """topi bisbol: mangkoknya dijahit ngikutin tengkorak, ada jahitan panel, kancing, dan lidah melengkung"""
+    pal(s, k, col, .02); pal(s, k + 1, visor or col, .02); r = ukur(s, .0055); n, m = 48, 11; g = -1 if back else 1; y0 = s.puncak - .087 + up * .22; v = []
+    for j in range(m + 1):
+        e = j / m
+        for i in range(n):
+            t = 2 * math.pi * i / n; b = y0 - .010 * math.cos(t) * -g * (1 - e) * .8; lo = math.asin(np.clip((b - s.C[1]) / max(.05, r((math.sin(t), (b - s.C[1]) / .09, math.cos(t)))), -.9, .9)); el = lo + (math.pi / 2 - lo) * e; d = np.array([math.cos(el) * math.sin(t), math.sin(el), math.cos(el) * math.cos(t)]); q = r(d) + .005 * math.sin(math.pi * min(1, e * 1.15)) * (1 + .6 * max(0, math.cos(t) * g)) - .0012 * (abs(((i / n * 6) % 1) - .5) > .46); v.append(tuple(s.C + d * q))
+    s.put(obj(v, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(m) for i in range(n)], 'x'), uvpal(k), 'Head', ang=55)
+    R0 = [np.array(q) for q in v[:n]]; idx = [i for i in range(n + 1) if math.cos(2 * math.pi * i / n) * g > .30]; idx.sort(key=lambda i: ((2 * math.pi * i / n) - (math.pi if back else 0) + math.pi) % (2 * math.pi)); L = [R0[i % n] for i in idx]; v = []; M = len(L)
+    for j in range(5):
+        e = j / 4
+        for i, q in enumerate(L): x = i / (M - 1) * 2 - 1; pj = .066 * math.sqrt(max(0, 1 - x * x * .92)); v.append((q[0] * (1 + .03 * e), q[1] + .004 - .014 * e * e - .011 * x * x * e, q[2] + g * pj * e))
+    o = obj(v, [(j * M + i, j * M + i + 1, (j + 1) * M + i + 1, (j + 1) * M + i) for j in range(4) for i in range(M - 1)], 'x'); q = o.modifiers.new('s', 'SOLIDIFY'); q.thickness = .0035; bake(o); s.put(o, uvpal(k + 1), 'Head', ang=60); s.put(rbox(.013, .006, .013, .0025, 'x', 2, (0, s.puncak + .0125, s.C[2])), uvpal(k + 1), 'Head')
+def caping(s, k=0):
+    pal(s, k, (.52, .40, .22), .16); y = s.top - .046; v = []; n = 40; R = [(.01, .135), (.055, .112), (.12, .066), (.185, .018), (.225, -.012), (.23, -.017), (.222, -.019), (.12, .055), (.01, .118)]
+    for r, h in R:
+        for i in range(n): t = 2 * math.pi * i / n; v.append((r * math.cos(t), y + h, s.cz + r * math.sin(t)))
+    s.put(obj(v, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(R) - 1) for i in range(n)], 'x'), uvpal(k, 3), 'Head'); [s.put(tube([(r * math.cos(t), y + h + .004, s.cz + r * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 40, endpoint=False)], .004, 'x', 5, closed=True), uvpal(k), 'Head') for r, h in ((.227, -.014), (.12, .066))]
+def ransel(s, k, col, sc=1.0):
+    pal(s, k, col, .03); pal(s, k + 1, [c * .55 for c in col], .03); sp = s.wpos('Spine2'); hi = s.wpos('Neck')[1]; q = s.P[(abs(s.P[:, 0]) < .1) & (abs(s.P[:, 1] - (hi - .18)) < .06)]; zb = q[:, 2].min(); zf = q[:, 2].max(); y = hi - .21 * sc
+    s.put(rbox(.27 * sc, .36 * sc, .12 * sc, .045, 'x', 4, (0, y, zb - .055 * sc)), uvpal(k), 'Spine2'); s.put(rbox(.21 * sc, .16 * sc, .05 * sc, .022, 'x', 4, (0, y - .07 * sc, zb - .125 * sc)), uvpal(k + 1), 'Spine2')
+    from mathutils.bvhtree import BVHTree as BV
+    bv = BV.FromPolygons([tuple(p) for p in s.P], [tuple(int(a) for a in t) for t in s.T[0]])
+    for g in (1, -1):
+        L = []
+        for yy, zz, xx in ((y + .13 * sc, -1, .075), (hi - .02, -.6, .085), (hi + .0, 0, .092), (hi - .04, .6, .092), (hi - .12, 1, .088), (hi - .2, 1, .092), (hi - .27, .8, .115), (y - .13 * sc, -.4, .155)):
+            c = Vector((g * xx * sc, yy, (zf + zb) / 2)); d = Vector((0, .9 if abs(zz) < .7 and yy > hi - .06 else 0, zz)); d = d.normalized() if d.length > 0 else Vector((0, 1, 0)); h = bv.ray_cast(c + d * .4, -d, .5); p = h[0] if h[0] is not None else c + d * .1; L.append(tuple(p + d * .008))
+        o = tube(spline(L, 4), .016 * sc, 'x', 8, sq=.35); s.put(o, uvpal(k + 1), None, s.near)
+def dasi(s, k, col):
+    from mathutils.bvhtree import BVHTree as BV
+    pal(s, k, col, .02); bv = BV.FromPolygons([tuple(p) for p in s.P], [tuple(int(a) for a in t) for t in s.T[0]]); y0 = s.neck - .055; v = []; n = 12
+    for i in range(n + 1): t = i / n; y = y0 - .27 * t; w = .012 + .018 * min(1, t * 1.6) if t < .88 else .03 * (1 - t) / .12; h = bv.ray_cast(Vector((0, y, .6)), Vector((0, 0, -1)), 1); z = (h[0].z if h[0] is not None else .1) + .007; v += [(-w, y, z - .002), (0, y, z + .003), (w, y, z - .002)]
+    o = obj(v, [(3 * i + j, 3 * i + j + 1, 3 * i + j + 4, 3 * i + j + 3) for i in range(n) for j in range(2)], 'x'); q = o.modifiers.new('s', 'SOLIDIFY'); q.thickness = .005; bake(o); s.put(o, uvpal(k), 'Spine2'); h = bv.ray_cast(Vector((0, y0, .6)), Vector((0, 0, -1)), 1); s.put(rbox(.03, .028, .018, .007, 'x', 3, (0, y0 + .002, h[0].z + .008)), uvpal(k), 'Spine2')
+def kerudung(s, col, motif=None, frames=42):
+    """kain disimulasikan jatuh dari kepala ke bahu"""
+    kain(s, col, motif); body = s.body(); m = body.modifiers.new('c', 'COLLISION'); body.collision.thickness_outer = .006; body.collision.cloth_friction = 12; n = 88; hd = s.H; chin = None; yT = s.top + .012; eye = s.top - .115; ch = s.top - .232 * (s.top - s.neck) / .27; yN = s.neck; rings = []
+    prof = [(yT, .02), (yT - .004, .32), (yT - .016, .58), (yT - .036, .78), (yT - .062, .92), (yT - .092, 1.0), (yT - .122, 1.03), (yT - .152, 1.03), (yT - .182, 1.02), (yT - .21, 1.02), (yT - .24, 1.06), (yT - .27, 1.16), (yT - .295, 1.34), (yT - .318, 1.58), (yT - .338, 1.86), (yT - .356, 2.16), (yT - .372, 2.46), (yT - .388, 2.74)]; jr = ukur(s, .0065, 9); yT = s.puncak + .0065; prof = [(y - (prof[0][0] - yT), k) for y, k in prof]; a0, b0 = s.rx + .004, s.rz + .004; Q = spline(prof, 3); v = []; keep = {}; pins = []; uvs = []
+    for j, (y, r) in enumerate(Q):
+        for i in range(n):
+            t = 2 * math.pi * i / n - math.pi; k = r; zz = b0 * k * math.cos(t); xx = a0 * k * math.sin(t); cz = s.cz - .012 * max(0, (yT - y) - .2) / .1; p = np.array([xx * (1.18 if y < yN else 1), y, cz + zz]); d = p - s.C; g_ = np.clip((y - (s.C[1] - .125)) / .135, 0, 1); g_ = g_ * g_ * (3 - 2 * g_); g_ = max(g_, .0) if y < s.C[1] + .01 else 1; q_ = s.C + d / (np.linalg.norm(d) + 1e-9) * jr(d); p = p * (1 - g_) + q_ * g_; v.append(tuple(p)); uvs.append((i / n, j / len(Q)))
+    oy, ow, oh = (eye - .024), 43 / 180 * math.pi, .086 * (s.top - s.neck) / .27
+    def inside(i, j): t = 2 * math.pi * i / n - math.pi; y = Q[j][0]; return (t / ow) ** 2 + ((y - oy) / oh) ** 2 < 1
+    f = []
+    for j in range(len(Q) - 1):
+        for i in range(n):
+            c = ((i, j), ((i + 1) % n, j), ((i + 1) % n, j + 1), (i, j + 1))
+            if sum(inside(*q) for q in c) < 3: f.append(tuple(b * n + a for a, b in c))
+    o = obj(v, f, 'x'); vg = o.vertex_groups.new(name='pin'); H = np.array(v); edge = set(); cnt = {}
+    for q in f:
+        for a, b in zip(q, q[1:] + q[:1]): e = (min(a, b), max(a, b)); cnt[e] = cnt.get(e, 0) + 1
+    for (a, b), c in cnt.items():
+        if c == 1 and H[a, 1] > yN - .01 : edge |= {a, b}
+    for i in range(len(v)):
+        w = 1.0 if (H[i, 1] > yT - .13 or i in edge) else max(0., min(.0, 0)); d = 0 if not edge else 1
+        if H[i, 1] <= yT - .13 and i not in edge: w = max(0, 1 - (yT - .13 - H[i, 1]) / .05) * .8
+        if w > 0: vg.add([i], w, 'REPLACE')
+    c = o.modifiers.new('k', 'CLOTH'); st = c.settings; st.quality = 7; st.mass = .25; st.tension_stiffness = 14; st.compression_stiffness = 14; st.shear_stiffness = 4; st.bending_stiffness = .35; st.air_damping = 2; st.vertex_group_mass = 'pin'; st.pin_stiffness = 1; c.collision_settings.distance_min = .006; c.collision_settings.collision_quality = 4; c.collision_settings.use_self_collision = False; c.point_cache.frame_end = frames; sc = bpy.context.scene; sc.frame_end = frames
+    for fr in range(1, frames + 1): sc.frame_set(fr)
+    bake(o); q = o.modifiers.new('sb', 'SMOOTH'); q.factor = .4; q.iterations = 2; bake(o)
+    bv = BVHTree.FromPolygons([v_.co[:] for v_ in body.data.vertices], [tuple(p.vertices) for p in body.data.polygons])   # koreksi tembus: dorong keluar kulit
+    for v_ in o.data.vertices:
+        h, nm, i_, d = bv.find_nearest(v_.co)
+        if d is not None and d < .035 and (v_.co - h).dot(nm) < .012: v_.co = h + nm * .0135
+    P0 = np.array([q_.co[:] for q_ in o.data.vertices]); rim = [i for i in edge]; kill(body); ref = {tuple(np.round((p[0], p[2], -p[1]), 5)): i for i, p in enumerate(P0)}; UVt = np.array(uvs)
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(P0)); [kd.insert((p[0], p[2], -p[1]), i) for i, p in enumerate(P0)]; kd.balance()
+    def uv(P): k = np.array([kd.find(p)[1] for p in P]); t = UVt[k]; return np.stack([(1792 + 4 + abs(t[:, 0] * 2 - 1) * 248) / 2048, 1 - (4 + t[:, 1] * 504) / 1024], 1)
+    hb, nb = s.bn.index('Head'), s.bn.index('Neck')
+    def wf(P):
+        I, W = s.near(P, 8); g = np.clip((P[:, 1] - (yN + .035)) / .05, 0, 1)
+        for i in range(len(P)):
+            if g[i] >= 1: I[i], W[i] = [hb, 0, 0, 0], [255, 0, 0, 0]
+            elif g[i] > 0: w = W[i] * (1 - g[i]); I[i][3], W[i] = hb, np.append(w[:3], 255 - w[:3].sum()).round()
+        return I, W
+    ring = sorted(rim, key=lambda i: math.atan2(P0[i][2] - oy, P0[i][0])); q = o.modifiers.new('s', 'SOLIDIFY'); q.thickness = .004; q.offset = 1; bake(o); decimate(o, .26); s.put(o, uv, None, wf, ang=80)
+    pts = [(P0[i][0], P0[i][2], -P0[i][1]) for i in ring]; pts = [tuple(np.mean([pts[(k + d) % len(pts)] for d in (-1, 0, 1)], 0)) for k in range(0, len(pts))][::2]; s.put(tube(pts, .0075, 'x', 7, closed=True), lambda P: np.tile([[1900 / 2048, 1 - 60 / 1024]], (len(P), 1)), 'Head', ang=80)
+def semua():
+    PIL = lambda *c: c; kainb = lambda r, g, b, l, M: (1 - SKIN(r, g, b)) * (l > .02)
+    def go(i, base, fn): reset(); s = Av(base); fn(s); s.save(i)
+    def sd_l(s):
+        M = s.ymap(); Y = M[..., 1]; ok = lambda r, g, b: (1 - SKIN(r, g, b)); recolor(s, lambda r, g, b, l, M: (b > r * 1.35) * (Y > .62) * 1., (.86, .87, .88), 1, M, contrast=.75); recolor(s, lambda r, g, b, l, M: ok(r, g, b) * (Y <= .74) * (Y > .06) * (abs(M[..., 0]) < .3), (.46, .05, .06), 1, M); topi(s, 0, (.45, .05, .06), (.42, .04, .05), up=.042); dasi(s, 2, (.45, .05, .06)); ransel(s, 3, (.10, .19, .42), .86)
+    def sd_p(s):
+        M = s.ymap(); Y = M[..., 1]; ok = lambda r, g, b: (1 - SKIN(r, g, b)); recolor(s, lambda r, g, b, l, M: ok(r, g, b) * (Y > .70), (.86, .87, .88), 1, M, contrast=.75); recolor(s, lambda r, g, b, l, M: ok(r, g, b) * (Y <= .70) * (Y > .05), (.46, .05, .06), 1, M)
+        q = s.px[:768, 1024:1792, :3]; r, g, b = q[..., 0], q[..., 1], q[..., 2]; l = q @ np.array([.3, .59, .11], np.float32); m = np.clip((r - g) * 9 - (g - b) * 14, 0, 1) * (l < .42); m = np.clip(m * 1.6, 0, 1); q[:] = q * (1 - m[..., None]) + np.clip(np.array([.88, .88, .87])[None, None] * ((l / (np.median(l[m > .5]) + 1e-4)) ** .55)[..., None], 0, 1) * m[..., None]; ransel(s, 0, (.62, .16, .34), .86); dasi(s, 2, (.45, .05, .06)) if 0 else None
+    def sma(s):
+        M = s.ymap(); Y = M[..., 1]; ok = lambda r, g, b: (1 - SKIN(r, g, b)); recolor(s, lambda r, g, b, l, M: ok(r, g, b) * (Y > .93), (.88, .88, .88), 1, M, contrast=.8); recolor(s, lambda r, g, b, l, M: ok(r, g, b) * (Y <= .95) * (Y > .09), (.36, .38, .41), 1, M); dasi(s, 0, (.33, .35, .38)); ransel(s, 1, (.06, .06, .07))
+    def rt(s): M = s.ymap(); Y = M[..., 1]; recolor(s, lambda r, g, b, l, M: (1 - SKIN(r, g, b)) * (Y > .93), (.30, .12, .05), 1, M, motif=(.78, .60, .30), contrast=.8); peci(s, 0)
+    def teteh(s): M = s.ymap(); Y = M[..., 1]; s.drop(lambda uv: (uv[:, 0] > .5) & (uv[:, 1] < .25)); recolor(s, lambda r, g, b, l, M: (1 - SKIN(r, g, b) * .0) * (Y > .86) * (np.nan_to_num(abs(M[..., 0])) < s.wpos('L_Hand')[0] - .012) * (r > b * 1.02), (.12, .20, .34), 1, M, contrast=.7); kerudung(s, (.62, .40, .13))
+    def bude(s): M = s.ymap(); Y = M[..., 1]; s.drop(lambda uv: (uv[:, 0] > .5) & (uv[:, 1] < .25)); recolor(s, lambda r, g, b, l, M: (Y > .86) * (np.nan_to_num(abs(M[..., 0])) < s.wpos('L_Hand')[0] - .012) * (r > b * 1.02), (.33, .07, .12), 1, M, motif=(.80, .66, .42), contrast=.7); recolor(s, lambda r, g, b, l, M: (Y <= .92) * (Y > .09) * (1 - SKIN(r, g, b)), (.09, .075, .08), 1, M); kerudung(s, (.55, .20, .27))
+    def ojek(s): M = s.ymap(); Y = M[..., 1]; recolor(s, lambda r, g, b, l, M: (b > r * 1.25) * (Y > .8), (.05, .30, .10), 1.1, M, contrast=.7); recolor(s, lambda r, g, b, l, M: (l > .45) * (abs(r - b) < .12) * (Y > .8), (.045, .05, .05), 1, M)
+    def udin2(s): topi(s, 0, (.62, .12, .08), (.05, .05, .06), back=True)
+    go('sd_l', 'anak', sd_l); go('sd_p', 'siswi', sd_p); go('sma', 'karyawan', sma); go('rt', 'kantor', rt); go('teteh', 'mahasiswi', teteh); go('bude', 'mahasiswi', bude); go('ojek', 'otoy', ojek); go('tani', 'petani', lambda s: caping(s)); go('kenek', 'udin', udin2)
+    json_out = '[\n' + ',\n'.join(json.dumps(D[k], separators=(',', ':')) for k in D if k not in ('anak', 'siswi', 'petani', 'udin', 'kantor')) + '\n]'; open(A + 'orang.json', 'w').write(json_out); print('orang.json', len(json_out))
+if __name__ == '__main__': semua()

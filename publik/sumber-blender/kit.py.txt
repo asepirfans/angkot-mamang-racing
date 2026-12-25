@@ -1,0 +1,180 @@
+"""Alat bantu modeling Blender (bpy headless). Koordinat game: x maju, y atas, z kanan. Di Blender: (x, -z, y)."""
+import bpy, bmesh, math, json, base64, numpy as np
+from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
+MATS = {}
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear()
+def mat(n):
+    if n not in MATS:
+        MATS[n] = bpy.data.materials.new(n)
+    return MATS[n]
+B = lambda x, y, z: (x, -z, y)
+def obj(verts, faces, m='paint', name='o', fmats=None):
+    me = bpy.data.meshes.new(name); me.from_pydata([B(*v) for v in verts], [], faces)
+    if isinstance(m, str): m = [m]
+    for q in m: me.materials.append(mat(q))
+    if fmats is not None: me.polygons.foreach_set('material_index', fmats)
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
+def kill(*os):
+    for o in os:
+        me = o.data; bpy.data.objects.remove(o, do_unlink=True); 
+        if me and me.users == 0: bpy.data.meshes.remove(me)
+def bake(o):
+    dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); old = o.data; o.modifiers.clear(); o.data = me; bpy.data.meshes.remove(old); return o
+def stray(o, bak):
+    """ada titik hasil yang melayang di luar permukaan asal?"""
+    t = BVHTree.FromPolygons([v.co[:] for v in bak.vertices], [tuple(p.vertices) for p in bak.polygons]); n = 0
+    for v in list(o.data.vertices)[::3]:
+        c, nm, i, d = t.find_nearest(v.co)
+        if d and d > .006 and (v.co - c).dot(nm) > .004: n += 1
+    return n > 0
+def boolean(o, cut, op='DIFFERENCE', keep=False, solver='EXACT'):
+    n0 = len(o.data.polygons); bak = o.data.copy(); m = o.modifiers.new('b', 'BOOLEAN'); m.object = cut; m.operation = op; m.solver = solver
+    if solver == 'EXACT': m.material_mode = 'TRANSFER'
+    bake(o)
+    bb = lambda me: np.array([v.co[:] for v in me.vertices]) if len(me.vertices) else np.zeros((1, 3))
+    if op == 'DIFFERENCE':   # cek hasil: tak boleh hilang separuh, tak boleh melebar keluar kotak semula
+        p, q = bb(bak), bb(o.data); bad = len(o.data.polygons) < n0 * .5 or (q.max(0) > p.max(0) + .002).any() or (q.min(0) < p.min(0) - .002).any() or stray(o, bak)
+        if bad:
+            nx = {'EXACT': 'MANIFOLD', 'MANIFOLD': 'FLOAT', 'FLOAT': None}[solver]; print('  ! ulang boolean', cut.name, solver, '->', nx, flush=True)
+            if nx: old = o.data; o.data = bak; bpy.data.meshes.remove(old); return boolean(o, cut, op, keep, nx)
+    if bak.users == 0: bpy.data.meshes.remove(bak)
+    if not keep: kill(cut)
+    return o
+def join(os, name='j'):
+    os = [o for o in os if o]; 
+    if len(os) == 1: return os[0]
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in os: o.select_set(True)
+    bpy.context.view_layer.objects.active = os[0]; bpy.ops.object.join(); os[0].name = name; return os[0]
+def bevel(o, w=.004, seg=2, ang=32, clamp=True):
+    m = o.modifiers.new('v', 'BEVEL'); m.width = w; m.segments = seg; m.limit_method = 'ANGLE'; m.angle_limit = math.radians(ang); m.use_clamp_overlap = clamp; m.harden_normals = False; m.miter_outer = 'MITER_ARC'; return bake(o)
+def smooth(o, ang=38):
+    me = o.data; me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); me.set_sharp_from_angle(angle=math.radians(ang)); m = o.modifiers.new('w', 'WEIGHTED_NORMAL'); m.keep_sharp = True; m.weight = 60; return bake(o)
+def xf(o, loc=(0, 0, 0), rot=(0, 0, 0), sc=(1, 1, 1)):
+    """rot = euler di sumbu game (x,y,z)"""
+    R = Matrix.Rotation(-rot[2], 4, 'Y') @ Matrix.Rotation(rot[1], 4, 'Z') @ Matrix.Rotation(rot[0], 4, 'X'); o.data.transform(Matrix.Translation(B(*loc)) @ R @ Matrix.Diagonal((sc[0], sc[2], sc[1], 1))); 
+    return o
+def rbox(w, h, d, r=.01, m='plastik', seg=2, loc=(0, 0, 0), rot=(0, 0, 0)):
+    x, y, z = w / 2, h / 2, d / 2; v = [(a * x, b * y, c * z) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]; o = obj(v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], m)
+    if r: bevel(o, min(r, min(w, h, d) * .49), seg, 30)
+    return xf(o, loc, rot)
+def cyl(r, h, m='plastik', n=24, r2=None, axis='y', loc=(0, 0, 0), rot=(0, 0, 0), bev=0):
+    r2 = r if r2 is None else r2; v = []; 
+    for i in range(n):
+        a = 2 * math.pi * i / n; v += [(r * math.cos(a), -h / 2, r * math.sin(a)), (r2 * math.cos(a), h / 2, r2 * math.sin(a))]
+    f = [(2 * i, 2 * ((i + 1) % n), 2 * ((i + 1) % n) + 1, 2 * i + 1) for i in range(n)] + [tuple(range(0, 2 * n, 2)), tuple(range(1, 2 * n, 2))]; o = obj(v, f, m)
+    if bev: bevel(o, bev, 2, 40)
+    if axis == 'x': xf(o, rot=(0, 0, math.pi / 2))
+    if axis == 'z': xf(o, rot=(math.pi / 2, 0, 0))
+    return xf(o, loc, rot)
+def lathe(pts, m='plastik', n=32, axis='y', loc=(0, 0, 0), rot=(0, 0, 0), closed=False):
+    k = len(pts); v = [(r * math.cos(2 * math.pi * i / n), y, r * math.sin(2 * math.pi * i / n)) for i in range(n) for r, y in pts]; f = [(i * k + j, ((i + 1) % n) * k + j, ((i + 1) % n) * k + (j + 1) % k, i * k + (j + 1) % k) for i in range(n) for j in range(k if closed else k - 1)]; o = obj(v, f, m); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.to_mesh(o.data); bm.free()
+    if axis == 'x': xf(o, rot=(0, 0, -math.pi / 2))
+    if axis == 'z': xf(o, rot=(math.pi / 2, 0, 0))
+    return xf(o, loc, rot)
+def tube(pts, r=.01, m='karet', n=8, closed=False, sq=1.0, caps=True):
+    P = [np.array(p, float) for p in pts]; k = len(P); v = []; prev = None
+    for i in range(k):
+        a, b = (P[i - 1], P[(i + 1) % k]) if closed else (P[max(0, i - 1)], P[min(k - 1, i + 1)]); t = b - a; t /= np.linalg.norm(t) + 1e-12
+        if prev is None: u = np.cross(t, [0, 1, 0]); u = u if np.linalg.norm(u) > .2 else np.cross(t, [1, 0, 0])
+        else: u = prev - t * prev.dot(t)
+        u /= np.linalg.norm(u); w = np.cross(t, u); prev = u
+        for j in range(n): c, s = math.cos(2 * math.pi * j / n), math.sin(2 * math.pi * j / n); v.append(tuple(P[i] + r * (c * u + s * w * sq)))
+    f = [(i * n + j, i * n + (j + 1) % n, ((i + 1) % k) * n + (j + 1) % n, ((i + 1) % k) * n + j) for i in range(k if closed else k - 1) for j in range(n)]
+    if not closed and caps: f += [tuple(range(n)), tuple(range((k - 1) * n, k * n))]
+    return obj(v, f, m)
+def rrect(x0, x1, y0, y1, r, n=5, lean0=0, lean1=0):
+    """garis kotak membulat; lean = geser sisi kiri/kanan di bagian atas"""
+    c = [(x1 + lean1, y1, 1, 1), (x0 + lean0, y1, -1, 1), (x0, y0, -1, -1), (x1, y0, 1, -1)]; P = [np.array(q[:2]) for q in c]; out = []
+    for i in range(4):
+        p, a, b = P[i], P[i - 1], P[(i + 1) % 4]; da = (a - p) / np.linalg.norm(a - p); db = (b - p) / np.linalg.norm(b - p)
+        for t in np.linspace(0, 1, n + 1): q = p + da * r * (1 - t) ** 2 + db * r * t ** 2; out.append(tuple(q))
+    return out
+def dens(P, step=.05):
+    out = []; 
+    for i, p in enumerate(P):
+        q = P[(i + 1) % len(P)]; d = math.dist(p, q); k = max(1, int(d / step)); out += [tuple(np.array(p) + (np.array(q) - np.array(p)) * j / k) for j in range(k)]
+    return out
+def prism(P3, d, m='tepi'):
+    """tutup atas-bawah dari garis 3D, digeser sejauh d ke dua arah"""
+    n = len(P3); d = np.array(d); v = [tuple(np.array(p) - d) for p in P3] + [tuple(np.array(p) + d) for p in P3]; return obj(v, [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], m)
+class Hull:
+    """bodi mobil: irisan mendatar [y, belakang, depan, setengah lebar], diinterpolasi monoton"""
+    def __init__(s, prof, ref, n=8.0, cols=112):
+        s.p = np.array(prof, float); s.ref = s.p[ref]; s.n = n; th = np.linspace(0, 2 * np.pi, cols, endpoint=False) + np.pi / cols; c, q = np.cos(th), np.sin(th); e = 2 / n; s.c0 = (s.ref[1] + s.ref[2]) / 2; s.L = (s.ref[2] - s.ref[1]) / 2
+        # sampel rata sepanjang keliling
+        T = np.linspace(0, 2 * np.pi, 20000, endpoint=False); X = np.sign(np.cos(T)) * abs(np.cos(T)) ** e * s.L; K = np.sign(np.sin(T)) * abs(np.sin(T)) ** e; W = K * s.ref[3]; D = np.hypot(np.diff(np.append(X, X[0])), np.diff(np.append(W, W[0]))); turn = D + .0; S = np.concatenate([[0], np.cumsum(turn)])[:-1]; tot = turn.sum(); ii = np.searchsorted(S, (np.arange(cols) + .5) / cols * tot) % len(T); s.x = s.c0 + X[ii]; s.k = K[ii]
+    def row(s, y):
+        p = s.p; y = min(max(y, p[0, 0]), p[-1, 0]); i = min(len(p) - 2, max(0, np.searchsorted(p[:, 0], y, 'right') - 1)); h = p[i + 1, 0] - p[i, 0]; t = (y - p[i, 0]) / h; out = [y]
+        for c in (1, 2, 3):
+            d = np.diff(p[:, c]) / np.diff(p[:, 0]); m = np.zeros(len(p)); m[1:-1] = np.where(d[:-1] * d[1:] > 0, 2 * d[:-1] * d[1:] / np.where(d[:-1] + d[1:] == 0, 1, d[:-1] + d[1:]), 0); m[0], m[-1] = d[0], d[-1]; a, b = p[i, c], p[i + 1, c]; out.append((2 * t ** 3 - 3 * t * t + 1) * a + (t ** 3 - 2 * t * t + t) * h * m[i] + (-2 * t ** 3 + 3 * t * t) * b + (t ** 3 - t * t) * h * m[i + 1])
+        return out
+    def ring(s, y, o=0.0, k=1.0):
+        _, r, f, w = s.row(y); x = s.x.copy(); xf, xr = s.p[:, 2].min() - .4, s.p[:, 1].max() + .4
+        if xf < xr: xf = xr = (xf + xr) / 2
+        def warp(t, k): k = min(2.6, k); return (t ** 3 - 2 * t * t + t) * k + (-2 * t ** 3 + 3 * t * t) + (t ** 3 - t * t) * min(1.4, 1 / k + .25)   # hermite monoton, tidak melipat
+        q = x > xf; x[q] = xf + (f - xf) * warp((x[q] - xf) / (s.ref[2] - xf), (s.ref[2] - xf) / (f - xf)); q = x < xr; q &= s.x < xr; x[q] = xr - (xr - r) * warp((xr - s.x[q]) / (xr - s.ref[1]), (xr - s.ref[1]) / (xr - r)); cx = (r + f) / 2; bow = 1 - .014 * ((x - cx) / (f - r) * 2) ** 2; z = w * s.k * bow; a = (x[:, None] if 0 else x); x = cx + (x - cx) * (1 + o / ((f - r) / 2)) * k; z = z * (1 + o / w) * k; return x, z
+    def side(s, x, y, sg, o=0.0):
+        X, Z = s.ring(y, o); q = (Z * sg > 0) & (abs(s.k) > .55); i = np.argsort(X[q]); return float(np.interp(x, X[q][i], Z[q][i]))
+    def front(s, z, y, sg=1, o=0.0):
+        X, Z = s.ring(y, o); m = X > np.median(X) if sg > 0 else X < np.median(X); q = m & (abs(s.k) < .995); i = np.argsort(Z[q]); return float(np.interp(z, Z[q][i], X[q][i]))
+    def solid(s, y0, y1, o=0.0, step=.03, rise=.09, split=None, mats=('paint', 'atap'), crown=6):
+        ys = [y0 - (o if o < 0 else 0)]; 
+        brk = sorted(set([float(v) for v in s.p[:, 0] if y0 + .004 < v < y1 - .004])); allb = [ys[0]] + [b for b in brk if b > ys[0] + .004] + [y1]; Y = []
+        for a, b in zip(allb[:-1], allb[1:]): k = max(1, int(math.ceil((b - a) / step))); Y += list(np.linspace(a, b, k, endpoint=False))
+        Y.append(y1); R = [s.ring(y, o) + (y,) for y in Y]; rs = rise + o
+        for i in range(1, crown + 1): a = i / (crown + 1) * math.pi / 2; X, Z = s.ring(y1, o); _, r, f, w = s.row(y1); cx = (r + f) / 2; ins = (1 - math.cos(a)) * .16 ; q = 1 - ins / .72; R.append((cx + (X - cx) * (1 - ins / 1.5), Z * q, y1 + rs * math.sin(a) * .55))
+        # mahkota atap melengkung halus ke tengah
+        X, Z, yb = R[-1]; cx = X.mean(); 
+        for t in (.8, .55, .28): R.append((cx + (X - cx) * t, Z * t, yb + rs * .45 * (1 - t * t)))
+        n = len(s.x); v = [(float(x), float(y) if np.isscalar(y) else float(y), float(z)) for X, Z, y in R for x, z in zip(X, Z)]; f = [(r * n + j, r * n + (j + 1) % n, (r + 1) * n + (j + 1) % n, (r + 1) * n + j) for r in range(len(R) - 1) for j in range(n)]; fm = [0 if (split is None or (R[r][2] + R[r + 1][2]) / 2 < split) else 1 for r in range(len(R) - 1) for j in range(n)]; f += [tuple(range(n))[::-1], tuple(range((len(R) - 1) * n, len(R) * n))]; fm += [0, 1 if split else 0]; return obj(v, f, list(mats), 'hull', fm)
+def ao_vals(objs, targets, rays=28, dist=.7, floor=0.0):
+    """ambient occlusion per-sudut, dilempar ke BVH semua objek"""
+    V, F, b = [], [], 0
+    for o in targets:
+        me = o.data; V += [v.co[:] for v in me.vertices]; F += [tuple(q + b for q in p.vertices) for p in me.polygons]; b = len(V)
+    if floor is not None: i = len(V); V += [(-9, -9, floor), (9, -9, floor), (9, 9, floor), (-9, 9, floor)]; F.append((i, i + 1, i + 2, i + 3))
+    T = BVHTree.FromPolygons(V, F); g = (1 + 5 ** .5) / 2; D = [Vector((math.cos(2 * math.pi * i / g) * math.sqrt(1 - (1 - (i + .5) / rays) ** 2), math.sin(2 * math.pi * i / g) * math.sqrt(1 - (1 - (i + .5) / rays) ** 2), 1 - (i + .5) / rays)) for i in range(rays)]; out = []
+    for o in objs:
+        me = o.data; cn = me.corner_normals; cache = {}; A = np.ones(len(me.loops), np.float32)
+        for li, l in enumerate(me.loops):
+            n = cn[li].vector; key = (l.vertex_index, round(n.x, 1), round(n.y, 1), round(n.z, 1)); 
+            if key not in cache:
+                p = me.vertices[l.vertex_index].co + n * .004; q = n.to_track_quat('Z', 'Y'); h = 0
+                for d in D:
+                    r = T.ray_cast(p, q @ d, dist)
+                    if r[0] is not None: h += 1 - (r[3] / dist) ** .8
+                cache[key] = 1 - h / rays
+            A[li] = cache[key]
+        out.append(A)
+    return out
+def pack(objs, uvf=None, ao=True, targets=None, floor=0.0, tint=None, rays=28, dist=.7):
+    """-> {material: {p,n,u,a,i}} siap JSON. uvf[mat](P,N)->uv"""
+    A = ao_vals(objs, targets or objs, rays, dist, floor) if ao else [np.ones(len(o.data.loops), np.float32) for o in objs]; G = {}
+    for o, ao_ in zip(objs, A):
+        me = o.data; me.calc_loop_triangles(); co = np.array([v.co[:] for v in me.vertices]); cn = np.array([c.vector[:] for c in me.corner_normals]); lv = np.array([l.vertex_index for l in me.loops]); uvl = me.uv_layers.active; uv = np.array([d.uv[:] for d in uvl.data]) if uvl else np.zeros((len(lv), 2)); names = [m.name if m else 'plastik' for m in me.materials] or ['plastik']
+        for t in me.loop_triangles: G.setdefault(names[t.material_index] if t.material_index < len(names) else names[0], []).append((co[lv[list(t.loops)]], cn[list(t.loops)], uv[list(t.loops)], ao_[list(t.loops)]))
+    out = {}; tot = 0
+    for m, L in G.items():
+        P = np.concatenate([l[0] for l in L]); N = np.concatenate([l[1] for l in L]); U = np.concatenate([l[2] for l in L]); a = np.concatenate([l[3] for l in L]); P = np.stack([P[:, 0], P[:, 2], -P[:, 1]], 1); N = np.stack([N[:, 0], N[:, 2], -N[:, 1]], 1)
+        if uvf and m in uvf: U = uvf[m](P, N)
+        key = np.concatenate([np.round(P * 2500), np.round(N * 24), np.round(U * 3000), np.round(a[:, None] * 24)], 1).astype(np.int64); _, idx, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1); P, N, U, a = P[idx], N[idx], U[idx], a[idx]; tri = inv.reshape(-1, 3); tri = tri[(tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])]
+        s = float(abs(P).max()) or 1; b = lambda x: base64.b64encode(x.tobytes()).decode(); us = float(max(1, abs(U).max())); out[m] = {'s': round(s, 6), 'us': round(us, 5), 'p': b(np.round(P / s * 32767).astype('<i2')), 'n': b(np.round(N * 127).astype('i1')), 'u': b(np.round(U / us * 32767).astype('<i2')), 'a': b(np.round(np.clip(a, 0, 1) * 255).astype('u1')), 'i': b(tri.reshape(-1).astype('<u4' if len(P) > 65535 else '<u2')), 'w': 1 if len(P) > 65535 else 0}; tot += len(tri)
+    return out, tot
+def decimate(o, ratio):
+    m = o.modifiers.new('d', 'DECIMATE'); m.ratio = ratio; m.use_collapse_triangulate = True; return bake(o)
+LOOK = dict(paint=((.02, .25, .45), .25, .3), atap=((.8, .8, .78), .35, .1), plastik=((.025, .027, .03), .6, 0), karet=((.012, .012, .013), .8, 0), krom=((.8, .82, .84), .12, 1), kaca=((.01, .015, .02), .02, 0), lensa=((.8, .85, .9), .03, 0), merah=((.45, .01, .01), .15, 0), amber=((.8, .25, .01), .15, 0), interior=((.05, .052, .055), .8, 0), jok=((.08, .035, .03), .85, 0), plafon=((.45, .43, .4), .9, 0), bohlam=((1, .95, .8), .3, 0), logam=((.2, .21, .22), .4, .8), tepi=((.01, .01, .012), .7, 0))
+def render(path, eye, at, res=(1100, 620), lens=45, samples=20, world=(.75, .8, .88), look=None, sun=4):
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = samples; sc.cycles.use_denoising = False; sc.render.resolution_x, sc.render.resolution_y = res; sc.render.threads_mode = 'AUTO'; sc.view_settings.view_transform = 'Standard'
+    for n, m in MATS.items():
+        c, r, mt = {**LOOK, **(look or {})}.get(n, ((.5, .5, .5), .6, 0)); m.use_nodes = True; b = m.node_tree.nodes.get('Principled BSDF')
+        if not b: continue
+        b.inputs['Base Color'].default_value = (*c, 1); b.inputs['Roughness'].default_value = r; b.inputs['Metallic'].default_value = mt
+        if n in ('paint', 'atap'): b.inputs['Coat Weight'].default_value = 1
+        if n in ('kaca', 'lensa'): b.inputs['Alpha'].default_value = .35 if n == 'kaca' else .25
+    w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes.get('Background'); bg.inputs[0].default_value = (*world, 1); bg.inputs[1].default_value = .7
+    l = bpy.data.lights.new('s', 'SUN'); l.energy = sun; l.angle = .05; lo = bpy.data.objects.new('s', l); lo.rotation_euler = (.9, .15, .7); sc.collection.objects.link(lo); fl = obj([(-9, 0, -9), (9, 0, -9), (9, 0, 9), (-9, 0, 9)], [(0, 1, 2, 3)], 'lantai')
+    cd = bpy.data.cameras.new('c'); cd.lens = lens; co = bpy.data.objects.new('c', cd); sc.collection.objects.link(co); e, a = Vector(B(*eye)), Vector(B(*at)); co.location = e; co.rotation_euler = (a - e).to_track_quat('-Z', 'Y').to_euler(); sc.camera = co; sc.render.filepath = path; bpy.ops.render.render(write_still=True); kill(fl); bpy.data.objects.remove(lo); bpy.data.objects.remove(co)

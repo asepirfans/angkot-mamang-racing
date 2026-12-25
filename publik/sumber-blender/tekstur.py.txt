@@ -1,0 +1,27 @@
+"""Tekstur ubin prosedural: warna + normal. Semua 512x512 dan bisa diulang."""
+import numpy as np; from PIL import Image
+S = 512; OUT = '/home/user/angkot-simulator/assets/'; R = np.random.default_rng(3); yy, xx = np.mgrid[0:S, 0:S] / S
+def noise(f, seed, oct=4):
+    out = np.zeros((S, S)); a = .5
+    for o in range(oct):
+        g = np.random.default_rng(seed + o).random((f, f)); X, Y = xx * f, yy * f; i, j = X.astype(int), Y.astype(int); u, v = X - i, Y - j; u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v); q = lambda a_, b_: g[b_ % f, a_ % f]; out += a * ((q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v); f *= 2; a *= .5
+    return out / (1 - .5 ** oct)
+def save(n, c, h, k=3.0):
+    Image.fromarray((np.clip(c, 0, 1) * 255).astype('u1')).save(OUT + 't_' + n + '.webp', quality=82); dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k; dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k; z = np.ones_like(h); l = np.sqrt(dx * dx + dy * dy + 1); Image.fromarray(((np.stack([-dx / l, dy / l, z / l], -1) * .5 + .5) * 255).astype('u1')).save(OUT + 't_' + n + '_n.webp', quality=86)
+C = lambda *c: np.array(c)[None, None, :]
+# anyaman bambu (bilik): kepang 2-2
+n = 32; ix, iy = (xx * n).astype(int), (yy * n).astype(int); fx, fy = xx * n % 1, yy * n % 1; over = ((ix + iy) // 2) % 2 == 0; a = np.where(over, fy, fx); b = np.where(over, (xx * n / 2) % 1, (yy * n / 2) % 1); prof = np.sqrt(np.clip(1 - (2 * a - 1) ** 2, 0, 1)); id_ = np.where(over, iy * 7 + 3, ix * 13 + 5); tone = np.random.default_rng(1).random(999)[id_ % 999]; fib = noise(64, 9, 3); h = prof * (.7 + .3 * np.sin(np.pi * b)); col = C(.70, .55, .33) * (.62 + .42 * tone[..., None]) * (.55 + .5 * prof[..., None]) * (.8 + .4 * fib[..., None]); st = noise(4, 33); col = col * (1 - .28 * np.clip(st - .5, 0, 1)[..., None] * 2); save('bilik', col, h, 2.2)
+# papan kayu
+n = 5; iy = (xx * n).astype(int); fx = xx * n % 1; gr = noise(8, 21, 5); grain = np.sin((fx * 9 + gr * 5 + np.random.default_rng(5).random(n)[iy] * 9) * 6) * .5 + .5; gap = np.clip((np.minimum(fx, 1 - fx)) * 45, 0, 1); tone = np.random.default_rng(8).random(n)[iy]; col = C(.40, .27, .16) * (.65 + .5 * tone[..., None]) * (.72 + .4 * grain[..., None]) * (.25 + .75 * gap[..., None]) * (.8 + .4 * noise(6, 40)[..., None]); save('kayu', col, gap * .8 + grain * .12, 3)
+# genteng tanah liat: 4 kolom x 4 baris bergelombang
+n = 4; u, v = xx * n, yy * n; iu, iv = u.astype(int), v.astype(int); fu, fv = u % 1, v % 1; w = np.where(fu < .62, np.sin(np.pi * fu / .62), -.45 * np.sin(np.pi * (fu - .62) / .38)); step = np.clip((1 - fv) * 9, 0, 1) * (.65 + .35 * fv); h = (w * .5 + .5) * .8 + fv * .55; tone = np.random.default_rng(4).random((n, n))[iv, iu]; moss = np.clip(noise(5, 60) - .52, 0, 1) * 3; col = C(.50, .21, .12) * (.68 + .5 * tone[..., None]) * (.5 + .5 * np.clip(w + .75, 0, 1)[..., None]) * (.55 + .45 * step[..., None]) * (.75 + .5 * noise(24, 70, 3)[..., None]); col = col * (1 - moss[..., None] * .6) + C(.17, .18, .10) * moss[..., None] * .6; save('genteng', col, h, 4.5)
+# seng gelombang berkarat
+w = np.sin(xx * 2 * np.pi * 14); rust = np.clip(noise(4, 80, 5) - .47, 0, 1) * 4; rust = np.clip(rust, 0, 1); streak = noise(3, 90, 4); col = C(.52, .54, .54) * (.75 + .2 * w[..., None]) * (.8 + .35 * noise(30, 85, 3)[..., None]); col = col * (1 - rust[..., None]) + C(.33, .16, .08) * (.7 + .6 * streak[..., None]) * rust[..., None]; save('seng', col, w * .5, 5)
+# plester tembok bernoda
+f = noise(48, 100, 4); g = noise(5, 110, 5); cr = np.abs(noise(6, 120, 5) - .5); crack = np.clip(1 - cr * 70, 0, 1) * np.clip((g - .5) * 6, 0, 1); peel = np.clip((noise(5, 130, 5) - .70) * 22, 0, 1); col = np.ones((S, S, 3)) * .82 * (.8 + .22 * g[..., None]) * (.93 + .14 * f[..., None]); col *= 1 - .45 * crack[..., None]; col = col * (1 - peel[..., None] * .5) + C(.55, .47, .38) * (.8 + .4 * f[..., None]) * peel[..., None] * .5; save('tembok', col, f * .25 - crack * .4 - peel * .25, 2.2)
+# batu kali pondasi
+P = R.random((34, 2)); d = np.full((S, S), 9.); d2 = d.copy(); idm = np.zeros((S, S), int)
+for i, p in enumerate(P):
+    dx = np.abs(xx - p[0]); dx = np.minimum(dx, 1 - dx); dy = np.abs(yy - p[1]); dy = np.minimum(dy, 1 - dy); e = np.hypot(dx, dy); m = e < d; d2 = np.where(m, d, np.minimum(d2, e)); idm = np.where(m, i, idm); d = np.where(m, e, d)
+edge = np.clip((d2 - d) * 28, 0, 1); tone = R.random(34)[idm]; col = C(.34, .33, .31) * (.7 + .6 * tone[..., None]) * (.8 + .4 * noise(20, 140, 4)[..., None]); col = col * edge[..., None] + C(.44, .42, .38) * (1 - edge[..., None]); save('batu', col, edge * .8 + noise(20, 140, 4) * .2, 3)
+im = Image.new('RGB', (1536, 1024)); [im.paste(Image.open(OUT + 't_' + k + '.webp').convert('RGB'), ((i % 3) * 512, (i // 3) * 512)) for i, k in enumerate(['bilik', 'kayu', 'genteng', 'seng', 'tembok', 'batu'])]; im.resize((900, 600)).save('./tk.jpg')

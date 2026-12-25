@@ -1,0 +1,49 @@
+// ===== Musik: orkes kecil yang main langsung di browser, plus lagu dari HP/laptop pemain =====
+const LAGU = [['koplo', 'Goyang Pantura', 'Koplo, kendangnya rancak'], ['ngebut', 'Ngebut Malam', 'Kencang, buat balapan'], ['phonk', 'Phonk Angkot', 'Bass berat dan cowbell'], ['santai', 'Sore di Sawah', 'Kacapi suling, adem'], ['tegang', 'Sirene di Belakang', 'Tegang, buat kabur']];
+const punya = [];   // lagu dari berkas pemain: {n, b}
+const Hz = n => 440 * 2 ** (n / 12);
+Object.assign(snd, {
+  siapMusik() {
+    const c = this.ctx, g = this.mg = c.createGain(), k = c.createDynamicsCompressor(); g.gain.value = 0; g.connect(k).connect(c.destination); this.komp = k; const d = this.ec = c.createDelay(1), f = c.createGain(), l = c.createBiquadFilter(); d.delayTime.value = .29; f.gain.value = .34; l.type = 'lowpass'; l.frequency.value = 2400; d.connect(l).connect(f).connect(d); l.connect(g); this.kini = ''; this.st = 0; this.nt = 0; setInterval(() => this.detak(), 70);
+  },
+  pilih() { if (!opsi.main) return ''; if (panggung.aktif) return 'koplo'; if (opsi.autoLagu && race) return 'ngebut'; if (opsi.autoLagu && heat >= 1 && mode === 'drive') return 'tegang'; if (/^f\d/.test(opsi.lagu) && !punya[+opsi.lagu.slice(1)]) return 'koplo'; return opsi.lagu; },
+  detak() {
+    const c = this.ctx; if (!c || c.state !== 'running') return; const want = this.on ? this.pilih() : '', t = c.currentTime; this.mg.gain.setTargetAtTime(want ? opsi.vMus * (adegan.on ? .16 : suara.rame() ? .42 : .95) : 0, t, .12);
+    if (want !== this.kini) { this.kini = want; this.st = 0; this.nt = t + .12; if (this.src) { try { this.src.stop(t + .1); } catch { } this.src = null; } if (want[0] === 'f' && punya[+want.slice(1)]) { const s = this.src = c.createBufferSource(); s.buffer = punya[+want.slice(1)].b; s.connect(this.mg); s.onended = () => { if (this.src === s) this.lanjut(1, 1); }; s.start(); } }
+    if (!want || this.src) return; if (this.nt < t - .1) this.nt = t + .05; while (this.nt < t + .42) { const T = this[want + '_'] || this.koplo_; this.nt += T.call(this, this.st++, this.nt); }
+  },
+  ulang() { if (this.ctx) { this.st = 0; this.nt = this.ctx.currentTime + .06; this.kini = this.pilih(); return this.nt; } return 0; },
+  lanjut(d, auto) { const L = [...LAGU.map(l => l[0]), ...punya.map((_, i) => 'f' + i)], i = Math.max(0, L.indexOf(opsi.lagu)); opsi.lagu = L[(i + d + L.length) % L.length]; opsi.main = 1; if (auto) this.kini = ''; simpanOpsi(); if (mode !== 'title') ui.toast('Musik: ' + this.judul(opsi.lagu)); ui.segarMusik && ui.segarMusik(); },
+  judul: id => id[0] === 'f' && punya[+id.slice(1)] ? punya[+id.slice(1)].n : (LAGU.find(l => l[0] === id) || LAGU[0])[1],
+  // --- alat musik ---
+  not(f, t, d, type, v, o = {}) { const c = this.ctx, s = c.createOscillator(), g = c.createGain(); s.type = type; s.frequency.setValueAtTime(f, t); if (o.to) s.frequency.exponentialRampToValueAtTime(o.to, t + (o.td || d)); if (o.vib) { const l = c.createOscillator(), m = c.createGain(); l.frequency.value = 5.6; m.gain.setValueAtTime(0, t); m.gain.linearRampToValueAtTime(f * .012, t + d * .5); l.connect(m).connect(s.frequency); l.start(t); l.stop(t + d + .1); } const a = o.a || .005; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); if (o.p) g.gain.exponentialRampToValueAtTime(.0008, t + d); else { g.gain.setValueAtTime(v, t + Math.max(a, d * .72)); g.gain.linearRampToValueAtTime(0, t + d); } let q = s; if (o.lp) { const b = c.createBiquadFilter(); b.type = 'lowpass'; b.Q.value = o.q || 1; b.frequency.setValueAtTime(o.lp, t); if (o.lt) b.frequency.exponentialRampToValueAtTime(o.lt, t + d); s.connect(b); q = b; } q.connect(g).connect(this.mg); if (o.ec) { const e = c.createGain(); e.gain.value = o.ec; g.connect(e).connect(this.ec); } s.start(t); s.stop(t + d + .05); },
+  des(t, d, v, fr, type = 'highpass') { const c = this.ctx, n = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); n.buffer = this.nb; f.type = type; f.frequency.value = fr; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); n.connect(f).connect(g).connect(this.mg); n.start(t, Math.random() * .6, d); },
+  dut(t, v = .5, f = 118) { this.not(f, t, .24, 'sine', v, { to: 42, td: .11, p: 1 }); }, tak(t, v = .22) { this.des(t, .13, v, 1500, 'bandpass'); this.not(190, t, .09, 'triangle', v * .8, { to: 120, p: 1 }); }, cis(t, v = .06, d = .04) { this.des(t, d, v, 8200); },
+  tung(t, v = .2, f = 330) { this.not(f, t, .13, 'sine', v, { to: f * .62, p: 1 }); },
+  // --- lagu ---
+  koplo_(s, t) {
+    const q = s % 16, bar = Math.floor(s / 16) % 8, D = .112, akor = [0, 0, -4, -2, 0, 0, 3, -2][bar], isi = bar === 7, B = Math.floor(s / 128) % 2;
+    if (q % 4 === 0 && !isi || q === 11) this.dut(t, .46); if ([3, 6, 7, 11, 14].includes(q)) this.tung(t, .2, q > 10 ? 380 : 270); if (q === 4 || q === 12) this.tak(t, .2); if (isi && q > 7) this.tung(t, .24, 420 - (q - 8) * 26); if (q % 2 === 0) this.cis(t, q % 4 === 2 ? .085 : .035, q % 8 === 6 ? .12 : .04);
+    if ([0, 3, 6, 8, 11, 14].includes(q)) this.not(Hz(akor - 36 + (q === 6 || q === 14 ? 7 : 0)), t, .17, 'triangle', .34, { p: 1 }); if (q % 4 === 2) for (const k of [0, 3, 7]) this.not(Hz(akor - 12 + k), t, .08, 'sawtooth', .035, { lp: 2600 });
+    const M = B ? [[12, , , 10, 12, , 15, , 14, , 12, , 10, , 7, ,], [8, , , 7, 8, , 10, , 12, , , , 10, , 8, ,]] : [[0, , 3, , 5, , 7, , , , 7, 8, 7, , 5, ,], [3, , , 5, 3, , 2, , 0, , , , -2, , 0, ,]], n = M[Math.floor(s / 16) % 2][q]; if (n !== undefined) this.not(Hz(n), t, .21, 'square', .05, { lp: 3000, vib: 1, ec: .3 }); return D;
+  },
+  ngebut_(s, t) {
+    const q = s % 16, bar = Math.floor(s / 16) % 8, r = [-7, -7, -10, -5, -7, -7, -12, -10][bar], ses = Math.floor(s / 128) % 3, D = .0975;
+    if (q % 4 === 0) this.dut(t, .55, 140); if (q === 4 || q === 12) { this.des(t, .16, .24, 1700, 'bandpass'); this.des(t, .1, .1, 5200); } this.cis(t, q % 4 === 2 ? .09 : .035, .035); if (s % 128 === 0) this.des(t, 1.3, .16, 5200);
+    if (q % 4) this.not(Hz(r - 24), t, .09, 'sawtooth', .2, { lp: 900, lt: 260, q: 5 }); if ([0, 3, 6, 10].includes(q)) for (const k of [0, 7, 12]) this.not(Hz(r - 12 + k), t, q === 10 ? .5 : .24, 'sawtooth', .042, { lp: 1900, q: 1 });
+    if (ses) { const A = [0, 7, 12, 15, 14, 12, 7, 3]; this.not(Hz(r + A[(s * (ses === 2 ? 3 : 1)) % 8] + (ses === 2 ? 12 : 0)), t, .09, 'square', .032, { lp: 4200, ec: .35 }); } if (bar === 7 && q > 7) this.des(t, .08, .05 + (q - 8) * .02, 2100, 'bandpass'); return D;
+  },
+  phonk_(s, t) {
+    const q = s % 16, bar = Math.floor(s / 16) % 4, r = [-9, -9, -13, -11][bar], C = [0, , 0, 3, , 0, , 5, , 3, 0, , -2, , 0, ,][q], D = .117; if ([0, 6, 10].includes(q)) { this.dut(t, .6, 150); this.not(Hz(r - 24), t, .4, 'sine', .42, { to: Hz(r - 26), p: 1 }); } if (q === 4 || q === 12) { this.des(t, .15, .26, 1500, 'bandpass'); this.des(t + .012, .1, .12, 3200); } if (q % 2 === 0 || bar === 3) this.cis(t, .06, .03);
+    if (C !== undefined) for (const k of [1, 1.48]) this.not(Hz(r + 12 + C) * k, t, .17, 'square', .05, { lp: 3300, p: 1, ec: .2 }); if (q === 0) this.not(Hz(r), t, 1.7, 'sawtooth', .025, { lp: 500, a: .3 }); return D;
+  },
+  santai_(s, t) {
+    const P = [0, 1, 5, 7, 8, 12, 13, 17], q = s % 16, bar = Math.floor(s / 16) % 8, D = .178, A = [[0, 3, 5, 3, 1, 3, 5, 6], [1, 3, 4, 6, 4, 3, 1, 0]][bar % 2]; if (q % 2 === 0) this.not(Hz(P[A[q / 2]] - 12), t, .9, 'triangle', .16, { p: 1, ec: .35 }); if (q % 4 === 0) this.not(Hz(P[bar % 2 ? 3 : 0] - 24), t, 1.2, 'triangle', .2, { p: 1 }); if (s % 32 === 0) this.not(Hz(-34), t, 3.4, 'sine', .34, { p: 1 }); if (q === 6 || q === 13) this.tung(t, .08, 250);
+    const S = [[7, 0, 5], [6, 5, 3], [5, 8, 5], [4, 12, 3]][Math.floor(s / 32) % 4]; if (s % 32 === S[1]) this.not(Hz(P[S[0]] + 12), t, D * S[2] * 2, 'sine', .11, { vib: 1, a: .12, ec: .5 }); if (s % 32 === S[1] + 11) this.not(Hz(P[Math.max(0, S[0] - 2)] + 12), t, D * 6, 'sine', .09, { vib: 1, a: .1, ec: .5 }); return D;
+  },
+  tegang_(s, t) {
+    const q = s % 16, bar = Math.floor(s / 16) % 4, r = [-5, -5, -4, -7][bar], D = .1; this.not(Hz(r - 24 + (q % 8 === 6 ? 12 : 0)), t, .085, 'sawtooth', .2, { lp: 420 + (s % 64) * 16, q: 7 }); if (q === 0 || q === 7 || q === 10) this.dut(t, .5, 105); if (q === 4 || q === 12) this.des(t, .12, .18, 1900, 'bandpass'); if (q % 2) this.cis(t, .05, .03);
+    if (s % 32 === 0) for (const k of [0, 1, 7]) this.not(Hz(r - 12 + k), t, 1.5, 'sawtooth', .034, { lp: 900, lt: 2600, a: .5 }); if (bar === 3 && q % 4 === 0) this.not(Hz(r + 12 + q / 4), t, .3, 'square', .03, { lp: 2400, ec: .4 }); return D;
+  },
+  async tambah(files) { let n = 0; this.start(); for (const f of [...files].slice(0, 12)) { try { const b = await this.ctx.decodeAudioData(await f.arrayBuffer()); punya.push({ n: f.name.replace(/\.[^.]+$/, '').slice(0, 40), b }); n++; } catch { ui.toast('Berkas ' + f.name.slice(0, 24) + ' nggak bisa diputar', 1); } } if (n) { opsi.lagu = 'f' + (punya.length - n); opsi.main = 1; } return n; }
+});

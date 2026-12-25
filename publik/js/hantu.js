@@ -1,0 +1,21 @@
+// ===== Balapan lawan bayangan sendiri: rekor terbaik diputar ulang sebagai angkot tembus pandang =====
+const hantu = {
+  R: null, m: null, D: null, t: 0, sel: 0, key: null, mt: null, i: 0,
+  kunci() { const r = race && race.R; return !r || !r.solo || mudik.aktif ? null : r.arena ? r.key : r.timed ? 'w' + MAP.id : null; },
+  // disimpan sebagai selisih antar titik biar kecil
+  rapat(L) { let p = [0, 0, 0]; return L.map(v => { const o = v.map((x, i) => (x - p[i]).toString(36)).join(','); p = v; return o; }).join(';'); },
+  buka(s) { let p = [0, 0, 0]; return s.split(';').map(q => { const v = q.split(',').map((x, i) => p[i] + parseInt(x, 36)); p = v; return v; }); },
+  bahan() { return this.mt || (this.mt = (() => { const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { t: gT }, vertexShader: 'varying vec3 n,e;varying float y;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);e=normalize(-p.xyz);y=(modelMatrix*vec4(position,1.)).y;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform float t;varying vec3 n,e;varying float y;void main(){float f=pow(1.-abs(dot(normalize(n),normalize(e))),1.6);float g=.75+.25*sin(y*26.-t*7.);gl_FragColor=vec4(vec3(.3,.82,1.)*(f*1.1+.2)*g,1.);}' }); KEEP.add(m); return m; })()); },
+  mulai() {
+    this.stop(); this.key = this.kunci(); if (!this.key) return; this.R = []; this.t = 0; const d = G.hantu && G.hantu[this.key]; if (!d) { ui.toast('Belum ada rekor. Lari sekarang direkam jadi bayanganmu.'); return; }
+    this.D = this.buka(d.d); this.rek = d.t; const m = this.m = makeAngkot(blankCfg(d.c), null); m.userData.neon = []; m.userData.sorot = []; const b = this.bahan(), buang = []; m.traverse(o => { if (o.isSkinnedMesh || o.isMesh && (o.material === SHM || ['interior', 'jok', 'layar', 'plafon', 'karet'].includes(o.userData.nm))) buang.push(o); else if (o.isMesh) { o.material = b; o.castShadow = o.receiveShadow = false; o.userData.kecil = 1; } }); m.userData.drv.visible = false; for (const o of buang) o.visible = false; scene.add(m); this.i = 0; ui.toast(`Kejar bayanganmu: ${d.t.toFixed(2)} detik`);
+  },
+  stop() { if (this.m) trash(this.m); this.m = this.D = this.R = this.key = null; const e = $('#delta'); if (e) e.hidden = true; },
+  tik(dt) {
+    if (!race) { if (this.key) this.stop(); return; } if (this.rc !== race) { this.rc = race; this.mulai(); } if (!this.key) return; if (race.count > 0) { this.pose(0); return; } if (race.tamat > 0) return; const t = race.t; while (this.R.length <= t / .2) this.R.push([Math.round(bus.x * 10), Math.round(bus.z * 10), Math.round((this.h = this.h === undefined || !this.R.length ? bus.h : this.h + wrap(bus.h - this.h)) * 60)]); this.pose(t);
+    if (this.D && (this.sel -= dt) <= 0) { this.sel = .25; let b = this.i, bd = 1e9; for (let k = Math.max(0, this.i - 25); k < Math.min(this.D.length, this.i + 60); k++) { const d = (this.D[k][0] / 10 - bus.x) ** 2 + (this.D[k][1] / 10 - bus.z) ** 2; if (d < bd) { bd = d; b = k; } } if (bd < 700) { this.i = b; const s = t - b * .2, e = $('#delta'); e.hidden = false; e.textContent = (s >= 0 ? '+' : '-') + Math.abs(s).toFixed(1); e.className = s > .05 ? 'kalah' : 'unggul'; } }
+  },
+  pose(t) { if (!this.m) return; const f = Math.min(this.D.length - 1.001, t / .2), i = Math.max(0, Math.floor(f)), k = f - i, a = this.D[i], b = this.D[Math.min(this.D.length - 1, i + 1)], m = this.m; m.position.set(lerp(a[0], b[0], k) / 10, 0, lerp(a[1], b[1], k) / 10); m.rotation.y = lerp(a[2], b[2], k) / 60; const v = Math.hypot(b[0] - a[0], b[1] - a[1]) / 10 / .2; m.userData.wheels.forEach(w => putar(w, v / .34, 1 / 60)); m.visible = t * .2 >= 0 && Math.hypot(m.position.x - cam.position.x, m.position.z - cam.position.z) > 3.4; },
+  // dipanggil pas finis
+  finis(t) { if (!this.key || !this.R || this.R.length < 10) return; const H = G.hantu || (G.hantu = {}), d = H[this.key]; if (d && d.t <= t) { ui.toast(`Kalah ${(t - d.t).toFixed(2)} detik dari bayanganmu`); return; } H[this.key] = { t: +t.toFixed(2), d: this.rapat(this.R), c: { body: G.cfg.body, velg: G.cfg.velg, ring: G.cfg.ring, parts: { spoiler: G.cfg.parts.spoiler }, bk: { ...G.cfg.bk } } }; if (d) ui.toast(`Rekor baru! ${(d.t - t).toFixed(2)} detik lebih cepat dari bayanganmu`); save(); }
+};
