@@ -20,10 +20,16 @@ const suara = {
     const H = { akhir: c.currentTime + dr + .5, stop: () => { H.batal = 1; if (this.kini === H) this.kini = null; if (this.sm[s] === H) delete this.sm[s]; if (H.src) { H.g.gain.setTargetAtTime(0, c.currentTime, .025); try { H.src.stop(c.currentTime + .12); } catch { } } } }; if (o.utama) this.kini = H; else this.sm[s] = H; const t0 = c.currentTime;
     this.isi(q).then(b => { if (H.batal) return; if (!o.utama && c.currentTime - t0 > 1.5) return H.stop(); this.bunyi(H, b, o); }, () => H.stop()); return dr;
   },
+  // gema tipis biar suaranya nyatu sama tempatnya: pantulan pendek di kabin, lebih panjang di jalan
+  RG: {}, ruang(kabin) {
+    const k = kabin ? 'kabin' : 'jalan'; if (this.RG[k]) return this.RG[k]; const c = snd.ctx, d = kabin ? .13 : .5, n = Math.floor(c.sampleRate * d), B = c.createBuffer(2, n, c.sampleRate), v = c.createConvolver(), g = c.createGain(), f = c.createBiquadFilter();
+    for (let h = 0; h < 2; h++) { const D = B.getChannelData(h); let l = 0; for (let i = Math.floor(c.sampleRate * (kabin ? .004 : .022)); i < n; i++) { l += ((Math.random() * 2 - 1) - l) * .45; D[i] = l * Math.exp(-6 * i / n); } }
+    v.buffer = B; f.type = 'highpass'; f.frequency.value = 220; g.gain.value = kabin ? .95 : .62; v.connect(f).connect(g).connect(snd.out); return this.RG[k] = v;
+  },
   bunyi(H, b, o) {
-    const c = snd.ctx, src = H.src = c.createBufferSource(), g = H.g = c.createGain(); src.buffer = b; if (!o.utama) src.playbackRate.value = rnd(.975, 1.025); let x = src; const lewat = (t, f, q = .7, gn) => { const n = c.createBiquadFilter(); n.type = t; n.frequency.value = f; n.Q.value = q; if (gn !== undefined) n.gain.value = gn; x.connect(n); x = n; }; let L = null;
+    const c = snd.ctx, src = H.src = c.createBufferSource(), g = H.g = c.createGain(); src.buffer = b; if (!o.utama) src.playbackRate.value = rnd(.988, 1.012); let x = src; const lewat = (t, f, q = .7, gn) => { const n = c.createBiquadFilter(); n.type = t; n.frequency.value = f; n.Q.value = q; if (gn !== undefined) n.gain.value = gn; x.connect(n); x = n; }; let L = null;
     if (o.fx === 'telp') { lewat('highpass', 420); lewat('lowpass', 3100, 1.1); lewat('peaking', 1500, .9, 6); } else if (o.fx === 'kaset') { lewat('highpass', 190); lewat('lowpass', 3900); lewat('peaking', 1100, .8, 3); L = c.createOscillator(); const lg = c.createGain(); L.frequency.value = .9; lg.gain.value = .0045; L.connect(lg).connect(src.playbackRate); L.start(); const n = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain(); n.buffer = snd.nb; n.loop = true; nf.type = 'highpass'; nf.frequency.value = 3000; ng.gain.value = .02; n.connect(nf).connect(ng).connect(g); n.start(); H.desis = n; }
-    if (o.teriak) lewat('highshelf', 2600, .7, 4); if (o.redup > .15) lewat('lowpass', 9000 - 7200 * Math.min(1, o.redup)); x.connect(g); g.gain.value = (o.v === undefined ? .5 : o.v) * (o.teriak ? 2.5 : 2.1) * (o.fx ? 1.15 : 1); let z = g; if (c.createStereoPanner && o.pan) { z = c.createStereoPanner(); z.pan.value = clamp(o.pan, -1, 1); g.connect(z); } z.connect(snd.out);
+    if (o.teriak) lewat('highshelf', 2600, .7, 1.5); if (o.redup > .15) lewat('lowpass', 9000 - 7200 * Math.min(1, o.redup)); x.connect(g); g.gain.value = (o.v === undefined ? .5 : o.v) * (o.teriak ? 3.2 : 2.8) * (o.fx ? 1.15 : 1); let z = g; if (c.createStereoPanner && o.pan) { z = c.createStereoPanner(); z.pan.value = clamp(o.pan, -1, 1); g.connect(z); } z.connect(snd.out); if (!o.fx) z.connect(this.ruang(!o.jalan));
     H.b = b; H.t0 = c.currentTime + .02; H.akhir = H.t0 + b.duration; src.onended = () => { if (L) L.stop(); if (H.desis) H.desis.stop(); g.disconnect(); if (z !== g) z.disconnect(); if (Object.values(this.sm).includes(H)) for (const k in this.sm) if (this.sm[k] === H) delete this.sm[k]; if (this.kini === H) this.kini = null; if (!H.batal && o.lalu) o.lalu(); }; src.start(H.t0);
   },
   // beberapa kalimat berurutan dari satu orang
@@ -31,10 +37,10 @@ const suara = {
   bicara() { return !!(this.kini && snd.ctx && this.kini.akhir > snd.ctx.currentTime); },
   rame() { return this.bicara() || !!this.sm[this.av(G && G.kenek)]; },
   // bukaan mulut 0..1 ngikutin keras suaranya saat ini
-  mulut() { const H = this.kini; if (!H || !H.b || !snd.ctx) return undefined; const D = H.b.getChannelData(0), sr = H.b.sampleRate, i = Math.floor((snd.ctx.currentTime - H.t0) * sr); if (i < 0 || i >= D.length) return 0; let e = 0; for (let k = 0; k < 700; k += 7) { const v = D[i + k] || 0; e += v * v; } return Math.min(1, Math.sqrt(e / 100) * 5.5); },
+  mulut() { const H = this.kini; if (!H || !H.b || !snd.ctx) return undefined; const D = H.b.getChannelData(0), sr = H.b.sampleRate, i = Math.floor((snd.ctx.currentTime - H.t0) * sr); if (i < 0 || i >= D.length) return 0; let e = 0; for (let k = 0; k < 700; k += 7) { const v = D[i + k] || 0; e += v * v; } return Math.min(1, Math.sqrt(e / 100) * 7.4); },
   diam() { if (this.kini) this.kini.stop(); },
   // teriakan dari titik di jalan: makin jauh makin pelan dan mendem, kiri kanan ikut arah kamera
-  dari(x, z, teks, av, o = {}) { const dx = x - bus.x, dz = z - bus.z, d = Math.hypot(dx, dz), v = (o.v || .5) * clamp(1.15 - d / (o.r || 34), 0, 1); if (v < .03) return; const p = -(dx * Math.cos(camH) - dz * Math.sin(camH)) / Math.max(6, d); this.ngomong(teks, { s: this.av(av), pan: p * .8, redup: d / 30, ...o, v }); }
+  dari(x, z, teks, av, o = {}) { const dx = x - bus.x, dz = z - bus.z, d = Math.hypot(dx, dz), v = (o.v || .5) * clamp(1.15 - d / (o.r || 34), 0, 1); if (v < .03) return; const p = -(dx * Math.cos(camH) - dz * Math.sin(camH)) / Math.max(6, d); this.ngomong(teks, { s: this.av(av), pan: p * .8, redup: d / 30, jalan: 1, ...o, v }); }
 };
 // suasana terus-menerus: kerumunan pasar, hujan di atap, jangkrik, kendaraan lewat
 const suasana = {
