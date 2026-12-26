@@ -11,7 +11,7 @@ const raya = {
   // ---- sekali per kota: siapa berdiri di petak mana. Belum ada yang digambar ----
   siap(root) {
     this.g = null; this.at = MAP.id; this.C.clear(); this.hidup.clear(); this.cx = this.lx = 1e9; if (!this.besar()) return; this.g = root; const D = KEC[MAP.id], R = world.rayaD[MAP.id], A = this.acak(77), dekatLot = (e, s, sd, m) => PLACES.some(p => p.e === e && p.sd === sd && Math.abs(p.s - s) < m); this.R = R; this.n = 0;
-    for (const ei in R.l) { const q = R.l[ei], e = +ei; for (let i = 0; i < q.length; i += 10) { const b = Math.abs(q[i]) > 1, sd = Math.sign(q[i]), s = q[i + 1] / 10, w = q[i + 2] / 20, a = q[i + 3] / 10, d = q[i + 4] / 10, p = JR.titik(e, s), nx = p.tz * sd, nz = -p.tx * sd, X = p.x + nx * (a + d / 2), Z = p.z + nz * (a + d / 2), c = this.sel(X, Z), t = (u, v) => [p.x + p.tx * u + nx * v, p.z + p.tz * u + nz * v]; c.L.push({ i: this.n++, X, Z, r: Math.hypot(w, d / 2), P: [t(-w, a), t(w, a), t(w, a + d), t(-w, a + d)], g: q[i + 5], lt: q[i + 6], at: q[i + 7], wr: R.wr[q[i + 8]], nm: q[i + 9], b }); } }
+    for (const ei in R.l) { const q = R.l[ei], e = +ei; for (let i = 0; i < q.length; i += 10) { const b = Math.abs(q[i]) > 1, sd = Math.sign(q[i]), s = q[i + 1] / 10, w = q[i + 2] / 20, a = q[i + 3] / 10, d = q[i + 4] / 10, p = JR.titik(e, s), nx = p.tz * sd, nz = -p.tx * sd, X = p.x + nx * (a + d / 2), Z = p.z + nz * (a + d / 2), c = this.sel(X, Z), t = (u, v) => [p.x + p.tx * u + nx * v, p.z + p.tz * u + nz * v]; if (this.kenaPom(t, w, a, d)) { this.n++; continue; } c.L.push({ i: this.n++, X, Z, r: Math.hypot(w, d / 2), P: [t(-w, a), t(w, a), t(w, a + d), t(-w, a + d)], g: q[i + 5], lt: q[i + 6], at: q[i + 7], wr: R.wr[q[i + 8]], nm: q[i + 9], b }); } }
     for (const e of JR.E) {
       if (e.i < D.e0) continue; const m0 = JR.titik(e.i, e.L / 2), ds = this.desa(m0.x, m0.z);
       for (const sd of ds ? [e.i % 2 ? 1 : -1] : [1, -1]) { let lalu = null; const n = Math.max(1, Math.round((e.L - 26) / 35)); for (let i = 0; i <= n; i++) { let s = 13 + (e.L - 26) * i / n; const P = PLACES.find(q => q.e === e.i && q.sd === sd && Math.abs(q.s - s) < 14.5); if (P) { s = P.s + (s < P.s ? -14.8 : 14.8); if (s < 10 || s > e.L - 10) continue; } const k = JR.titik(e.i, s, sd * 6.8), v = JR.titik(e.i, s, sd * 4.8); tiang(k.x, k.z, .16); world.lamps.push(new T.Vector3(v.x, 6.1, v.z)); const c = this.sel(k.x, k.z), t = { x: k.x, z: k.z, h: Math.atan2(-k.tx * sd, k.tz * sd) + Math.PI / 2, dx: v.x - k.x, dz: v.z - k.z }; c.T.push(t); if (lalu) c.W.push([lalu, t]); lalu = t; } }
@@ -22,6 +22,7 @@ const raya = {
     }
     pernik.bagi(this); pernik.siap(root); this.lembar(); if (world.gunungM) world.gunungM.matrixAutoUpdate = false;
   },
+  kenaPom(t, w, a, d) { for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) if (diPom(...t(-w + w * i / 3, a + d * j / 4))) return true; return false; },   // lahannya kepakai pom bensin
   kena(x, z, r) { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const c = this.C.get((Math.floor(x / this.S) + i) * 1000 + Math.floor(z / this.S) + j); if (c && c.L.some(o => Math.hypot(o.X - x, o.Z - z) < o.r + r)) return true; } return PLACES.some(p => Math.hypot(p.bx - x, p.bz - z) < 24 + r); },
   // satu lembar buat semua papan toko: nama asli dulu, sisanya papan umum
   lembar() {

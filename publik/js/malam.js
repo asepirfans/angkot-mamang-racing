@@ -4,6 +4,8 @@ const majuJam = n => { G.min = G.min < 1290 ? Math.min(1290, G.min + n) : Math.m
 const adaPenumpang = () => { if (!pax.length) return false; ui.toast(`Masih ada ${pax.length} penumpang di angkot. Anter dulu, Mang.`, 1); return true; };
 const malam = {
   t: 0,
+  // menit game per detik: siang jalan pelan (setengah 6 pagi sampai 6 sore sekitar 14 menit), larut malam lebih cepat
+  laju() { const m = G.min; return m < 1050 ? .9 : m < 1290 ? 1.05 : 1.7; },
   sibuk() { return pax.length > 0 || waits.some(w => w.st === 'go') || heat >= 1 || !!sprint || !!tugas || !!misi.r || !!kejadian.r || misi.muat.length > 0 || !!officer || !!race || arena.aktif || bensin.aktif() || !!bocor.g || rekam.on; },
   tarif() { return G.min >= 1320 ? 1.3 : 1; },
   // jumlah calon penumpang makin sepi makin malam

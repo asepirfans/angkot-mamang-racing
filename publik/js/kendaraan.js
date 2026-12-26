@@ -49,7 +49,7 @@ function buatKuda() {
 function langkahKuda(k, f, v) { const s = Math.min(1, v / 1.4); for (const [A, B, dp, kn] of k.userData.kaki) { const p = f + (dp ? 0 : Math.PI) + (kn ? 0 : Math.PI), a = Math.sin(p) * .42 * s, ay = Math.max(0, Math.cos(p)) * s; A.rotation.z = a; B.rotation.z = dp ? -ay * .95 : -.14 * s - ay * .8; } k.position.y = Math.abs(Math.sin(f)) * .025 * s; k.rotation.z = Math.sin(f * 2) * .012 * s; }
 function buatDelman() {
   const c = pick(KAYU), g = new T.Group(), body = new T.Group(), p = carPaint(c, false), kereta = bagian('delman', { paint: p, atap: carPaint(pick(['#1d3f6a', '#7a1f1c', '#e9e2cf']), false) }); g.add(body); body.add(kereta); const rolls = [];
-  for (const s of [1, -1]) { const w = new T.Group(); putModel('ruji', 'hi', { kayu: carPaint('#e3b21c', false) }, w); w.rotation.order = 'YXZ'; w.rotation.y = -Math.PI / 2; w.position.set(s * .72, .56, -1.05); for (const o of w.children) o.position.y = -.56; g.add(w); rolls.push(w); } kereta.position.z = -1.05;
+  for (const s of [1, -1]) { const w = new T.Group(); putModel('ruji', 'hi', { kayu: carPaint('#e3b21c', false) }, w); w.rotation.order = 'YXZ'; w.rotation.y = Math.PI / 2; w.position.set(s * .72, .56, -1.05); for (const o of w.children) o.position.y = -.56; g.add(w); rolls.push(w); } kereta.position.z = -1.05;
   const kuda = buatKuda(), kr = new T.Group(); kr.rotation.y = -Math.PI / 2; kr.position.z = 1.15; kr.add(kuda); body.add(kr); const kusir = makePerson({ av: pick(['pakde', 'tani', 'bapak']) }); kusir.scale.setScalar(.92); kusir.position.set(0, .95, -.68); body.add(kusir); const K = [];
   if (Math.random() < .7) { const o = makePerson({ av: pick(['ibu', 'teteh', 'bude']) }); o.scale.setScalar(.9); o.position.set(-.36, .9, -1.2); o.rotation.y = Math.PI / 2; body.add(o); K.push(o); }
   const sh = new T.Mesh(SHQ, SHM); sh.scale.set(2.2, 1, 5.2); sh.position.y = .025; g.add(sh); g.userData = { body, rolls: [], y: rnd(6), kind: 'delman', lod: [new T.Group(), new T.Group()], kuda, rd: rolls, kusir, K, f: rnd(6) }; cermin(g); return g;
@@ -62,6 +62,6 @@ function buatBecak() {
 }
 // gerak delman/becak: kaki kuda, roda, kusir, penumpang
 function gerakPelan(m, v, dt, d) {
-  const u = m.userData; u.f += v * dt * (u.kuda ? 3.4 : 2.2); if (u.kuda) langkahKuda(u.kuda, u.f, v); for (const w of u.rd) u.kuda ? w.rotation.x += v * dt / .56 : putar(w, v / .33, dt); if (d > 60 && u.dp) return; u.dp = 1; const P = (x, y, z) => u.body.localToWorld(new T.Vector3(x, y, z)); u.body.updateWorldMatrix(true, false);
+  const u = m.userData; u.f += v * dt * (u.kuda ? 3.4 : 2.2); if (u.kuda) langkahKuda(u.kuda, u.f, v); for (const w of u.rd) putar(w, v / (u.kuda ? .57 : .33), dt); if (d > 60 && u.dp) return; u.dp = 1; const P = (x, y, z) => u.body.localToWorld(new T.Vector3(x, y, z)); u.body.updateWorldMatrix(true, false);
   if (u.kuda) act(u.kusir, 'duduk', dt, { d }); else { const s = Math.sin(u.f * 1.4), k = Math.cos(u.f * 1.4); act(u.kusir, 'motor', dt, { d: d * 1.4, L: P(.3, 1.04, .02), R: P(-.3, 1.04, .02), fL: P(.12, .36 + s * .15, -.45 + k * .15), fR: P(-.12, .36 - s * .15, -.45 - k * .15) }); } for (const o of u.K) act(o, 'duduk', dt, { d });
 }
