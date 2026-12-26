@@ -1,10 +1,13 @@
-// ===== Kalender ikut tanggal asli, HP Mamang, dan pesanan borongan =====
+// ===== Kalender game (nggak ikut tanggal asli), HP Mamang, dan pesanan borongan =====
 const kalender = {
   BLN: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], HR: ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'],
-  kini() { return window.tglUji ? new Date(window.tglUji) : new Date(); },
+  // hari 1 = Senin, maju cuma kalau tidur. Musimnya gantian tiap beberapa hari main: [tanggal contoh, berapa hari]
+  GILIR: [['2026-09-07', 5], ['2026-10-12', 4], ['2026-11-21', 4], ['2026-12-21', 5], ['2026-12-30', 3], ['2027-02-12', 4], ['2027-03-03', 3], ['2027-03-11', 3], ['2027-04-19', 3], ['2027-05-10', 4], ['2027-06-22', 4], ['2027-07-14', 3], ['2027-08-14', 5]],
+  hari() { return Math.max(1, Math.floor(G && +G.day || 1)); },
+  kini() { if (window.tglUji) return new Date(window.tglUji); let n = (this.hari() - 1) % this.GILIR.reduce((a, q) => a + q[1], 0); for (const [t, l] of this.GILIR) { if (n < l) { const [y, m, d] = t.split('-').map(Number); return new Date(y, m - 1, d + n, 12); } n -= l; } },
   lain(jenis, t) { try { const P = new Intl.DateTimeFormat('en-u-ca-' + jenis, { month: 'numeric', day: 'numeric' }).formatToParts(t), a = n => parseInt((P.find(p => p.type === n) || {}).value) || 0; return [a('month'), a('day')]; } catch { return [0, 0]; } },
   // k: keterangan hari ini. b bulan, t tanggal, h hari, hb/ht bulan dan tanggal Hijriah, cb/ct Imlek
-  k() { const d = this.kini(), kunci = d.toDateString(); if (this.kc === kunci) return this.K; const [hb, ht] = this.lain('islamic-umalqura', d), [cb, ct] = this.lain('chinese', d); this.kc = kunci; const K = this.K = { b: d.getMonth() + 1, t: d.getDate(), h: d.getDay(), th: d.getFullYear(), hb, ht, cb, ct }; K.akhirPekan = K.h === 0 || K.h === 6; K.md = K.b * 100 + K.t; K.musim = this.musim(K); K.libur = /libur|natal|tahunbaru|lebaran|mudik/.test(K.musim[0]) || K.akhirPekan; return K; },
+  k() { const d = this.kini(), kunci = d.toDateString() + this.hari(); if (this.kc === kunci) return this.K; const [hb, ht] = this.lain('islamic-umalqura', d), [cb, ct] = this.lain('chinese', d); this.kc = kunci; const K = this.K = { b: d.getMonth() + 1, t: d.getDate(), h: window.tglUji ? d.getDay() : this.hari() % 7, hb, ht, cb, ct }; K.akhirPekan = K.h === 0 || K.h === 6; K.md = K.b * 100 + K.t; K.musim = this.musim(K); K.libur = /libur|natal|tahunbaru|lebaran|mudik/.test(K.musim[0]) || K.akhirPekan; return K; },
   // [id, judul, kabar, ramai penumpang, ongkos]
   musim(k) {
     const m = k.md, r = (a, b) => m >= a && m <= b;
@@ -23,7 +26,7 @@ const kalender = {
     if (r(1120, 1127)) return ['guru', 'Pekan Hari Guru', 'Murid-murid nyiapin acara buat gurunya.', 1.05, 1];
     return [['biasa', 'Awal tahun', 'Semua udah balik kerja. Penumpang kantoran rame pagi sama sore.', 1, 1], ['biasa', 'Musim hujan', 'Orang males jalan kaki, naik angkot jadi pilihan.', 1.05, 1], ['ujian', 'Musim ujian sekolah', 'Anak sekolah berangkat lebih pagi. Jangan ngetem lama-lama.', 1, 1], ['biasa', 'April', 'Penumpang biasa aja, tapi hajatan mulai banyak.', 1, 1], ['pisah', 'Musim perpisahan sekolah', 'Banyak sekolah bikin perpisahan. Rombongan nyari carteran.', 1.05, 1], ['pisah', 'Musim kenaikan kelas', 'Sekolah bagi rapor, abis itu liburan.', 1.05, 1], ['biasa', 'Tahun ajaran baru', 'Anak sekolah udah rutin lagi.', 1.05, 1], ['agustus', 'Bulan kemerdekaan', 'Panitia tujuh belasan mulai sibuk.', 1.05, 1], ['nikah', 'Musim nikahan', 'Kondangan di mana-mana. Rombongan pengantin nyari angkot.', 1.05, 1], ['wisuda', 'Musim wisuda', 'Keluarga wisudawan butuh kendaraan yang muat sekampung.', 1.05, 1], ['biasa', 'Musim hujan', 'Sore sering hujan, penumpang nggak mau jalan jauh.', 1.05, 1], ['biasa', 'Awal Desember', 'Sekolah ujian, bentar lagi liburan akhir tahun.', 1.05, 1]][k.b - 1];
   },
-  tulis() { const k = this.k(); return `${this.HR[k.h]}, ${k.t} ${this.BLN[k.b - 1]} ${k.th}`; },
+  tulis() { const k = this.k(); return `${this.HR[k.h]}, hari ke-${this.hari()}`; },
   rame() { return this.k().musim[3]; }, tarif() { return pemula.latihan() ? 1 : this.k().musim[4]; }
 };
 

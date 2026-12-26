@@ -327,3 +327,6 @@ ol.hitam li.kota{grid-column:1/-1;background:none;border:0;padding:8px 2px 0;fon
 
 #radio{position:fixed;left:calc(12px + env(safe-area-inset-left));top:50%;transform:translateY(-50%);z-index:30;width:200px;background:#0b0c0d;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.45)}#radio iframe{display:block;border:0;width:200px;height:200px}#radio button{display:block;width:100%;min-height:36px;border:0;background:#17191b;color:#f4f1e6;font:600 14px/1 inherit;cursor:pointer}
 @media (max-height:500px){#radio{top:6px;transform:none}}
+
+.lagu .hps{font-size:14px;min-height:44px;opacity:.75}.b-balap h3+.mut{margin-top:0}.mbr h4{margin:14px 0 6px;font-size:16px}
+.b-balap>.chips,.b-balap>h3,.b-balap>.mut{grid-column:1/-1}.b-balap>.chips{align-items:start}

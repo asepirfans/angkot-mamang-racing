@@ -1,7 +1,7 @@
 // ===== Balapan lawan bayangan sendiri: rekor terbaik diputar ulang sebagai angkot tembus pandang =====
 const hantu = {
   R: null, m: null, D: null, t: 0, sel: 0, key: null, mt: null, i: 0,
-  kunci() { const r = race && race.R; return !r || !r.solo || mudik.aktif ? null : r.arena ? r.key : r.timed ? 'w' + MAP.id : null; },
+  kunci() { const r = race && race.R; return !r || !r.solo || r.mabar || mudik.aktif ? null : r.arena ? r.key : r.timed ? 'w' + MAP.id : null; },
   // disimpan sebagai selisih antar titik biar kecil
   rapat(L) { let p = [0, 0, 0]; return L.map(v => { const o = v.map((x, i) => (x - p[i]).toString(36)).join(','); p = v; return o; }).join(';'); },
   buka(s) { let p = [0, 0, 0]; return s.split(';').map(q => { const v = q.split(',').map((x, i) => p[i] + parseInt(x, 36)); p = v; return v; }); },

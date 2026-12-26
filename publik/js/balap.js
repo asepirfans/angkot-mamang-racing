@@ -7,7 +7,16 @@ const SKILL = {
 const NSK = ['Start', 'Tikungan', 'Rem', 'Tenang'];
 const skillRata = s => (s[0] * .5 + s[1] * 1.5 + s[2] + s[3]) / 4;
 // kelas balapan bikin semua lebih fokus; duel: satu angka buat semuanya
-function skillBuat(r, R) { const k = R.duel ? R.skill !== undefined ? R.skill : .55 : null; if (k !== null) return [k, k, k, k].map((v, i) => clamp(v + [.04, .02, -.02, 0][i], .05, 1)); const t = (R.arena ? [-.26, -.15, -.02] : [-.38, -.25, -.16])[clamp(R.arena ? R.cir : +R.id || 0, 0, 2)]; return (SKILL[r.n] || [.5, .5, .5, .5]).slice(0, 4).map(v => clamp(v + t, .05, 1)); }
+function skillBuat(r, R) { const k = R.duel ? R.skill !== undefined ? R.skill : .55 : null; if (k !== null) return [k, k, k, k].map((v, i) => clamp(v + [.04, .02, -.02, 0][i], .05, 1)); const t = [-.1, -.03, .05][clamp(R.kl ?? R.kls ?? (+R.id || 0), 0, 2)]; return (SKILL[r.n] || [.5, .5, .5, .5]).slice(0, 4).map(v => clamp(.5 + v * .42 + t, .45, .97)); }   // jaraknya dirapetin: beda gaya, bukan beda laju
+// laju balapan: satu angka buat semua mobil, pemain maupun lawan. Mobil standar dipinjemin setelan kelasnya, bensin dan cuaca nggak ngaruh
+const SPEK = l => ({ max: LAJU * (15.5 + l * 2.7), acc: LAJU * 1.06 * (6.8 + l * 1.4), grip: 5.8 + l * 1.5, brake: 15 + l * 5 });
+const spekBalap = l => { const c = G.cond, f = G.fuel, r = race; G.cond = 100; G.fuel = 100; race = null; const p = perf(), s = SPEK(l + 1); G.cond = c; G.fuel = f; race = r; return Object.fromEntries(Object.keys(s).map(k => [k, Math.max(s[k], p[k])])); }, kmj = p => Math.round(p.max * 3.6);
+// rute jalanan: tiga bawaan tiap kota, sisanya dari rute_balap.js
+const ruteKe = i => i < 3 ? MAP.routes[i] : ((RUTE_B[MAP.id] || [])[i - 3] || {}).H || MAP.routes[0], namaRute = (i, m = MAP.id) => i < 3 ? ['Rute pendek', 'Rute sedang', 'Rute panjang'][i] : ((RUTE_B[m] || [])[i - 3] || { n: 'Rute kota' }).n, nRute = (m = MAP.id) => 3 + (RUTE_B[m] || []).length;
+const panjangRute = i => { let L = 0; for (const h of ruteKe(i)) L += JR.L(h); return L; }, hadiahRute = i => { const k = Math.round(panjangRute(i) / 1000 * 90000 / 5000) * 5000 * (G.rekor['j' + MAP.id + i] ? .3 : 1); return [k, k * .5, k * .25].map(v => Math.round(v / 1000) * 1000); };
+const balapRute = i => startRace({ id: 'j' + MAP.id + i, n: namaRute(i), fee: 0, prize: hadiahRute(i), v: 0, laps: 1, ri: i, kls: i < 3 ? i : panjangRute(i) > 2000 ? 2 : 1, win: 10, stay: 0, rk: 1 });
+// lawan yang nyangkut dibalikin ke lintasan, biar nggak ada yang ketinggalan jauh gara-gara nabrak
+function selametin(o, dt) { const c = o.c; if (o.done) return; if ((o.mt = (o.mt || 0) + dt) < 2.2 || race.t < 2.5) return; const jl = o.jx === undefined ? 99 : Math.hypot(c.x - o.jx, c.z - o.jz); o.mt = 0; o.jx = c.x; o.jz = c.z; if (jl > 5) return; let p; if (race.R.arena) p = arena.titik((c.si || 0) + 4, clamp(o.off, -4, 4)); else { const q = tol.cari(race.J, c.x, c.z, o.sup.si); p = tol.titik(race.J, q.si + 4, 0); } if ([bus, ...rivals.map(r => r.c)].some(e => e !== c && Math.hypot(e.x - p.x, e.z - p.z) < 4.6)) { o.mt = 1.6; return; } o.jx = undefined; const v = 7; Object.assign(c, { x: p.x, z: p.z, h: p.h, f: v, vx: Math.sin(p.h) * v, vz: Math.cos(p.h) * v, w: 0, rev: 0, stuck: 0, stun: 0 }); }
 const mobilSama = () => { const p = perf(); return { max: p.max, acc: p.acc, grip: p.grip, brake: p.brake }; };
 function supirBaru(q) { const s = q.map((v, i) => i ? Math.pow(v, 1.9) : v);   // skill tengah-tengah dibikin manusiawi, cuma yang bener-bener jago yang rapi
   return { s, lag: (1 - s[0]) * .85 + rnd(.12), et: 0, err: 0, lift: 0, salah: 1, nos: 1, pakai: 0, sisi: 0, sT: 0, keluar: 0 }; }
@@ -29,5 +38,5 @@ function setirKota(c, o, J, P, dt, lain, g = 0) {
   const t = tol.titik(J, q.si + (5.5 + Math.abs(c.f) * .42) / 2, clamp(g, -3.6, 3.6)); return setir(c, o, t.x, t.z, aman, lurus, P, dt, lain);
 }
 const binSk = v => { const n = clamp(Math.round(v * 5), 1, 5); return `<span class="bin" aria-label="Skill ${n} dari 5">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`; };
-const skillKelas = R => { const v = RIVALS.map(r => skillRata(skillBuat(r, R))); return `<p class="mut">Mobil semua setara punyamu. Skill lawan ${binSk(v.reduce((a, b) => a + b, 0) / v.length)}</p>`; };
+const skillKelas = R => { const v = RIVALS.map(r => skillRata(skillBuat(r, R))); return `<p class="mut">Semua mobil mentok ${kmj(spekBalap(R.kl ?? R.kls ?? (+R.id || 0)))} km/jam. Skill lawan ${binSk(v.reduce((a, b) => a + b, 0) / v.length)}</p>`; };
 const daftarSkill = () => `<h3>Skill pembalap</h3><p>Pas balapan, laju semua mobil sama persis. Yang diadu cuma cara nyetirnya.</p><div class="skl">${RIVALS.map(r => { const s = SKILL[r.n]; return `<article><h4>${r.n}</h4><p>${s[4]}</p>${NSK.map((n, i) => `<div><span>${n}</span>${bar(s[i] * 100)}</div>`).join('')}</article>`; }).join('')}</div>`;
