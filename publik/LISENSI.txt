@@ -55,6 +55,6 @@ SOFTWARE.
 10. Suara orang (assets/suara_*.mp3): suara buatan mesin, bukan rekaman orang sungguhan. Dibikin dari teks dialog game dengan Supertonic 3
    (c) 2025 Supertone Inc., kode MIT, model OpenRAIL-M, dijalankan lewat sherpa-onnx (Apache 2.0). https://github.com/supertone-inc/supertonic
    Diubah: nada digeser untuk sebagian tokoh, kerasnya diratakan, ditambah efek telepon dan kaset di dalam game.
-11. Lagu koplo (assets/koplo_*.mp3): gubahan sendiri buat game ini. Bunyi instrumennya dari FluidR3 GM oleh Frank Wen (MIT), kendangnya
+11. Lagu koplo (assets/koplo_*.mp3): gubahan sendiri buat game ini. Bunyi instrumen aslinya dari FluidR3 GM oleh Frank Wen (MIT); kendang, kick, dan synth
    disintesis sendiri, sorakannya pakai suara mesin yang sama dengan nomor 10. Lagu dari YouTube cuma diputar lewat pemutar resmi
    YouTube, nggak ada yang disalin ke sini.
