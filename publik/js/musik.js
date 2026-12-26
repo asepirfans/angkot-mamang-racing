@@ -1,7 +1,7 @@
 // ===== Musik: orkes kecil yang main langsung di browser, plus lagu dari HP/laptop pemain =====
-// tiga lagu pertama rekaman utuh (assets/koplo_*.mp3), sisanya dimainin langsung sama kode
-const KASET = ['pantura', 'terminal', 'selatan'];
-const LAGU = [['pantura', 'Goyang Pantura', 'Koplo, kendangnya rancak'], ['terminal', 'Kopi Terminal', 'Koplo santai, ada akordeonnya'], ['selatan', 'Jalur Selatan', 'Koplo rock, buat ngebut'], ['ngebut', 'Ngebut Malam', 'Kencang, buat balapan'], ['phonk', 'Phonk Angkot', 'Bass berat dan cowbell'], ['santai', 'Sore di Sawah', 'Kacapi suling, adem'], ['tegang', 'Sirene di Belakang', 'Tegang, buat kabur']];
+// empat lagu pertama rekaman utuh (assets/koplo_*.mp3), sisanya dimainin langsung sama kode
+const KASET = ['dj', 'pantura', 'terminal', 'selatan'];
+const LAGU = [['dj', 'DJ Mamang', 'House dangdut, buat goyang'], ['pantura', 'Goyang Pantura', 'Koplo, kendangnya rancak'], ['terminal', 'Kopi Terminal', 'Koplo santai, ada akordeonnya'], ['selatan', 'Jalur Selatan', 'Koplo rock, buat ngebut'], ['ngebut', 'Ngebut Malam', 'Kencang, buat balapan'], ['phonk', 'Phonk Angkot', 'Bass berat dan cowbell'], ['santai', 'Sore di Sawah', 'Kacapi suling, adem'], ['tegang', 'Sirene di Belakang', 'Tegang, buat kabur']];
 const punya = [];   // lagu dari berkas pemain: {n, b}
 const Hz = n => 440 * 2 ** (n / 12);
 // radio YouTube: cuma di versi yang dihosting sendiri. Pemutar resminya harus kelihatan, minimal 200x200, jadi nongol di pojok
@@ -14,9 +14,9 @@ const radio = {
 };
 Object.assign(snd, {
   siapMusik() {
-    const c = this.ctx, g = this.mg = c.createGain(), k = c.createDynamicsCompressor(); g.gain.value = 0; g.connect(k).connect(c.destination); this.komp = k; const d = this.ec = c.createDelay(1), f = c.createGain(), l = c.createBiquadFilter(); d.delayTime.value = .29; f.gain.value = .34; l.type = 'lowpass'; l.frequency.value = 2400; d.connect(l).connect(f).connect(d); l.connect(g); if (opsi.lagu === 'koplo') opsi.lagu = 'pantura'; this.kini = ''; this.st = 0; this.nt = 0; setInterval(() => this.detak(), 70);
+    const c = this.ctx, g = this.mg = c.createGain(), k = c.createDynamicsCompressor(); g.gain.value = 0; g.connect(k).connect(c.destination); this.komp = k; const d = this.ec = c.createDelay(1), f = c.createGain(), l = c.createBiquadFilter(); d.delayTime.value = .29; f.gain.value = .34; l.type = 'lowpass'; l.frequency.value = 2400; d.connect(l).connect(f).connect(d); l.connect(g); if (opsi.lagu === 'koplo' || !opsi.dj && opsi.lagu === 'pantura') opsi.lagu = 'dj'; opsi.dj = 1; simpanOpsi(); this.kini = ''; this.st = 0; this.nt = 0; setInterval(() => this.detak(), 70);
   },
-  pilih() { if (radio.on) return ''; if (!opsi.main) return ''; if (panggung.aktif) return 'koplo'; if (opsi.autoLagu && race) return 'selatan'; if (opsi.autoLagu && heat >= 1 && mode === 'drive') return 'tegang'; if (/^f\d/.test(opsi.lagu) && !punya[+opsi.lagu.slice(1)]) return 'pantura'; return opsi.lagu; },
+  pilih() { if (radio.on) return ''; if (!opsi.main) return ''; if (panggung.aktif) return 'koplo'; if (opsi.autoLagu && race) return 'selatan'; if (opsi.autoLagu && heat >= 1 && mode === 'drive') return 'tegang'; if (/^f\d/.test(opsi.lagu) && !punya[+opsi.lagu.slice(1)]) return 'dj'; return opsi.lagu; },
   detak() {
     const c = this.ctx; if (!c || c.state !== 'running') return; const want = this.on ? this.pilih() : '', t = c.currentTime; this.mg.gain.setTargetAtTime(want ? opsi.vMus * (adegan.on ? .16 : suara.rame() ? .42 : .95) : 0, t, .12);
     if (want !== this.kini) { this.kini = want; this.st = 0; this.nt = t + .12; if (this.src) { try { this.src.stop(t + .1); } catch { } this.src = null; } this.tk = null; if (KASET.includes(want)) this.putarK(want); else if (want[0] === 'f' && punya[+want.slice(1)]) { const s = this.src = c.createBufferSource(); s.buffer = punya[+want.slice(1)].b; s.connect(this.mg); s.onended = () => { if (this.src === s) this.lanjut(1, 1); }; s.start(); } }

@@ -1,6 +1,6 @@
 // ===== Pengaturan, sudut kamera, mode sinematik, mode foto, dan penyetel kelancaran =====
 const KEYO = 'angkot-mamang-opsi';
-const opsi = Object.assign({ cam: 0, obrol: 2, orang: 1, lagu: 'pantura', yt: 'https://youtu.be/G-PG3R_HvxI', main: 1, autoLagu: 1, vMus: .6, vEfek: .8, vMesin: .55, grafik: 'auto' }, (() => { try { return JSON.parse(localStorage.getItem(KEYO)) || {}; } catch { return {}; } })());
+const opsi = Object.assign({ cam: 0, obrol: 2, orang: 1, lagu: 'dj', yt: 'https://youtu.be/G-PG3R_HvxI', main: 1, autoLagu: 1, vMus: .6, vEfek: .8, vMesin: .55, grafik: 'auto' }, (() => { try { return JSON.parse(localStorage.getItem(KEYO)) || {}; } catch { return {}; } })());
 const simpanOpsi = () => { try { localStorage.setItem(KEYO, JSON.stringify(opsi)); } catch { } };
 
 // ---- kelancaran: tingkat grafis naik turun sendiri, targetnya 60 gambar per detik ----
