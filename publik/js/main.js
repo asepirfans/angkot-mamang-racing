@@ -39,8 +39,8 @@ function startDay() { kejadian.r = kejadian.siap = null; buron.bersih(); bocor.b
 
 // ---- orang nunggu ----
 function spawnWait(any) {
-  let x, z, h, q = 0; do { const e = pick(JR.jalan), sd = pick([-1, 1]), p = JR.titik(e.i, rnd(Math.min(16, e.L * .4), Math.max(e.L - 16, e.L * .6)), sd * 7.6); x = p.x; z = p.z; h = Math.atan2(-p.tz * sd, p.tx * sd); } while (++q < 40 && (Math.hypot(x - bus.x, z - bus.z) > (q < 26 ? 230 : 999) || !any && Math.hypot(x - bus.x, z - bus.z) < 45 || waits.some(w => Math.hypot(w.x - x, w.z - z) < 5) || q < 34 && !pijak.lega(x, z)));
-  const near3 = DESTS.filter(d => { const r = Math.hypot(d.x - x, d.z - z); return r > 95 && r < 430; }), n = pick([1, 1, 2, 2, 3]), dest = pick(near3.length ? near3 : DESTS);
+  let x, z, h, q = 0; do { const e = pick(JR.sekitar()), sd = pick([-1, 1]), p = JR.titik(e.i, rnd(Math.min(16, e.L * .4), Math.max(e.L - 16, e.L * .6)), sd * 7.6); x = p.x; z = p.z; h = Math.atan2(-p.tz * sd, p.tx * sd); } while (++q < 40 && (Math.hypot(x - bus.x, z - bus.z) > (q < 26 ? 230 : 999) || !any && Math.hypot(x - bus.x, z - bus.z) < 45 || waits.some(w => Math.hypot(w.x - x, w.z - z) < 5) || q < 34 && !pijak.lega(x, z)));
+  const n = pick([1, 1, 2, 2, 3]), dest = raya.besar() && Math.random() < .14 ? tujuanDekat(x, z, 430, 1500) : tujuanDekat(x, z, 95, 430);
   for (let i = 0; i < n; i++) { const t = orangBaru(pick(TYPES.flatMap(t => Array(t.w).fill(t)))), m = makePerson(t), ox = Math.abs(Math.sin(h)) > .5 ? 0 : i * 1.1, oz = ox ? 0 : i * 1.1; m.position.set(x + ox, .16, z + oz); m.rotation.y = h; scene.add(m); waits.push({ t, m, dest, x: x + ox, z: z + oz, hx: x + ox, hz: z + oz, h, st: 'wait', ph: rnd(6), sway: 0 }); }
 }
 function dropWait(i) { trash(waits[i].m); waits.splice(i, 1); }
@@ -193,7 +193,7 @@ function loop(t) {   // HP: 30 gambar per detik yang rata, biar adem
   if (window.STIK) return; requestAnimationFrame(loop); const ms = t - last; if (ponsel && !opsi.mulus && !lancar.uji && ms < 27.5 && ms >= 0) return; last = t; if (document.hidden) return; lancar.tik(ms); tesHP.tik(ms); frame(halusDt(ms / 1000 || .016));
 }
 function frame(dt) {
-  clock += dt; blinkT += dt; stik.tik(dt); mabar.tik(dt); if ((frameN = (frameN + 1) % 12) === 0) cullInst(); if (panggung.aktif) return panggung.frame(dt); const live = !ui.isOpen && (mode === 'drive' || mode === 'race'); if (ui.garage) { ui.garageFrame(dt); return; } siapFrustum();
+  clock += dt; blinkT += dt; stik.tik(dt); mabar.tik(dt); raya.tik(); if ((frameN = (frameN + 1) % 12) === 0) cullInst(); if (panggung.aktif) return panggung.frame(dt); const live = !ui.isOpen && (mode === 'drive' || mode === 'race'); if (ui.garage) { ui.garageFrame(dt); return; } siapFrustum();
   if (cine) { for (const s of sellers) act(s.m, 'ajak', dt, { d: 5 }); misi.ngobrol(dt); }
   if (mode === 'title') judul.tick(dt);
   if (live || mode === 'title') {

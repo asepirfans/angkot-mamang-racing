@@ -7,7 +7,7 @@ const simpan = {
     if (!G || !this.aktif) return; G.ts = Date.now(); if (mode === 'drive' && !race && !arena.aktif && !bus.tol && isFinite(bus.x)) G.posisi = this.posisi(); try { localStorage.setItem(KEY, JSON.stringify(G)); } catch { } this.kotor = true; this.terakhir = G.ts;
   },
   pulihkan() {   // balikin angkot dan penumpang ke titik terakhir
-    const p = G.posisi; if (!p || p.map !== MAP.id || ![p.x, p.z, p.h].every(Number.isFinite)) return false; if (JR.dekat(p.x, p.z).d > 8.6) return false; Object.assign(bus, { x: clamp(p.x, -LIM + 2, LIM - 2), z: clamp(p.z, -LIM + 2, LIM - 2), h: p.h, vx: 0, vz: 0, f: 0, lat: 0, w: 0 }); hitWalls(bus); bus.vx = bus.vz = 0; camH = bus.h; clearWaysNear();
+    const p = G.posisi; if (!p || p.map !== MAP.id || ![p.x, p.z, p.h].every(Number.isFinite)) return false; if (JR.dekat(p.x, p.z).d > 8.6) return false; Object.assign(bus, { x: clamp(p.x, batas()[0] - 9, batas()[2] + 9), z: clamp(p.z, batas()[1] - 9, batas()[3] + 9), h: p.h, vx: 0, vz: 0, f: 0, lat: 0, w: 0 }); hitWalls(bus); bus.vx = bus.vz = 0; camH = bus.h; clearWaysNear();
     for (const q of (p.pax || []).slice(0, seats())) { const t = TYPES[q.i], d = DESTS.find(e => e.id === q.d); if (t && d) pax.push({ t: { ...t, av: t.av.includes(q.a) ? q.a : pick(t.av), ti: q.i }, dest: d, fare: +q.f || 0, mood: clamp(+q.m || 0, 5, 100), nag: rnd(12, 40) }); } return true;
   },
   // ---- akun ----

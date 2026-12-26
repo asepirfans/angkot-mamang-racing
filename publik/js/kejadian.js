@@ -132,7 +132,7 @@ const q = RINGKAS[e.id], av = e.id === 'tas' && G.kenek !== 'none' ? G.kenek : e
   hasil(av, nama, h, jud) { const L = this.efek(h); (h.u || h.r || 0) >= 0 ? snd.coin() : snd.lose(); obrol.hasil(av, jud ? `${jud} ${nama}` : nama, sendiri.kata(h.x), L); ui.hud(); save(); },
   // ---- kerjaan mendadak: antar ke suatu tempat, ada waktu dan batas nabrak ----
   mulai(k) {
-    let p = k.ke.map(id => PLACES.find(q => q.id === id)).find(q => q && Math.hypot(q.x - bus.x, q.z - bus.z) > 70); if (!p || k.alt && Math.random() < .5) { const J = DESTS.filter(q => { const d = Math.hypot(q.x - bus.x, q.z - bus.z); return d > 110 && d < 330; }); p = pick(J.length ? J : DESTS); }
+    let p = k.ke.map(id => PLACES.find(q => q.id === id)).find(q => q && Math.hypot(q.x - bus.x, q.z - bus.z) > 70); if (!p || k.alt && Math.random() < .5) { p = tujuanDekat(bus.x, bus.z, 110, 330); }
     const j = navi.jauh(bus.x, bus.z, p.x, p.z), lim = Math.round((21 + j / (perf().max * .36)) * (k.longgar || 1)); this.r = { ...k, p, lim, t: 0, hits: 0, cd: 0 }; nav = null; ui.big('GAS!'); ui.toast(`${k.x} ${p.name}, ${lim} detik!`, 1); if (k.dikejar) { heat = 1.05; startChase('Ada yang ngejar Neng Sari'); this.r.lim = Math.round(lim * 1.5); } ui.hud();
   },
   tuju() { return this.r ? { ...this.r.p, act: 1, kej: 1 } : null; },

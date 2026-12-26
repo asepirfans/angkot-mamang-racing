@@ -19,7 +19,7 @@ function saingan(c, dt) {   // berhenti ambil penumpang di sisi kirinya; hasil: 
 // ---- adu cepat di jalan ----
 let sprint = null, tugas = null;
 function mulaiAdu(c, stake) {
-  const o = DESTS.filter(d => { const e = Math.hypot(d.x - bus.x, d.z - bus.z); return e > 130 && e < 340; }), dest = pick(o.length ? o : DESTS), k = Math.cos(bus.h), s = Math.sin(bus.h); G.money -= stake; const r = newCar({ x: bus.x - k * 5.2, z: bus.z + s * 5.2, h: bus.h, rival: 1 }); bus.vx = bus.vz = bus.f = 0; c.off = 1; c.halt = 0; sprint = { c, r, dest, stake, t: 0, count: 2.9, sup: supirBaru([.5, .5, .5, .5].map((v, i) => clamp(.3 + c.ang.lv * .13 + rnd(-.1, .1), .1, .95))) }; nav = null; ui.close(); ui.hud();
+  const dest = tujuanDekat(bus.x, bus.z, 130, 340), k = Math.cos(bus.h), s = Math.sin(bus.h); G.money -= stake; const r = newCar({ x: bus.x - k * 5.2, z: bus.z + s * 5.2, h: bus.h, rival: 1 }); bus.vx = bus.vz = bus.f = 0; c.off = 1; c.halt = 0; sprint = { c, r, dest, stake, t: 0, count: 2.9, sup: supirBaru([.5, .5, .5, .5].map((v, i) => clamp(.3 + c.ang.lv * .13 + rnd(-.1, .1), .1, .95))) }; nav = null; ui.close(); ui.hud();
 }
 function tikAdu(dt) {
   const p = sprint, r = p.r, was = Math.ceil(p.count); if (p.count > 0) { p.count -= dt; const c = Math.ceil(p.count); if (c !== was) { snd.beep(c <= 0); ui.big(c > 0 ? c : 'GAS!'); } bus.vx = bus.vz = 0; } else p.t += dt;

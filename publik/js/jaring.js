@@ -16,8 +16,10 @@ const JR = {
     for (const n of N) { const kls = n.e.map(q => E[q >> 1].k); n.lampu = MAPS[id].lights && !n.ujung && (n.e.length > 3 || n.e.length === 3 && kls.filter(k => k >= 5).length === 3) ? 1 : 0; if (n.lampu) { const h0 = this.arahKeluar(n.e[0]); n.fs = {}; for (const q of n.e) n.fs[q ^ 1] = Math.abs(Math.cos(this.arahKeluar(q) - h0)) > .71 ? 0 : 1; } }
     // jarak terpendek antar simpang
     const n = N.length, J = o.J = Array.from({ length: n }, () => new Float32Array(n).fill(1e9)), H = o.H = Array.from({ length: n }, () => new Int16Array(n).fill(-1)); for (let s = 0; s < n; s++) { J[s][s] = 0; const Q = new Set([s]), sudah = new Uint8Array(n); while (Q.size) { let u = -1; for (const q of Q) if (u < 0 || J[s][q] < J[s][u]) u = q; Q.delete(u); sudah[u] = 1; for (const h of N[u].e) { const v = this.ke(h), d = J[s][u] + E[h >> 1].L; if (d < J[s][v]) { J[s][v] = d; H[s][v] = u === s ? h : H[s][u]; if (!sudah[v]) Q.add(v); } } } }
-    o.jalan = E.filter(e => !N[e.a].ujung && !N[e.b].ujung); return o;
+    o.jalan = E.filter(e => D.bb && e.L > 120 || !N[e.a].ujung && !N[e.b].ujung); return o;
   },
+  // ruas yang ada di sekitar angkot; di kota kecil semuanya
+  sekitar(r = 240, x = bus.x, z = bus.z) { if (!this.D.bb) return this.jalan; const k = [Math.round(x / 40), Math.round(z / 40), r, this.id].join(); if (this._sk === k) return this._sL; const L = this.jalan.filter(e => { for (let i = 0; i < e.m; i += 12) if (Math.hypot(e.P[i * 4] - x, e.P[i * 4 + 1] - z) < r) return true; return false; }); this._sk = k; return this._sL = L.length ? L : this.jalan; },
   sel: (x, z) => Math.floor(x / 14) * 4096 + Math.floor(z / 14),
   dari(h) { const e = this.E[h >> 1]; return h & 1 ? e.b : e.a; }, ke(h) { const e = this.E[h >> 1]; return h & 1 ? e.a : e.b; },
   L(h) { return this.E[h >> 1].L; },
@@ -46,7 +48,7 @@ const JR = {
   },
   sudut(h1, h2) { return wrap(this.arahKeluar(h2) - this.arahMasuk(h1)); },   // positif = ke kiri
   // pilihan jalan di ujung arah h (nggak balik arah, nggak ke ujung kota)
-  pilihan(h) { const o = this.N[this.ke(h)].e.filter(q => q !== (h ^ 1) && !this.N[this.ke(q)].ujung); return o.length ? o : [h ^ 1]; },
+  pilihan(h) { const o = this.N[this.ke(h)].e.filter(q => q !== (h ^ 1) && (!this.N[this.ke(q)].ujung || this.D.bb && this.L(q) > 120)); return o.length ? o : [h ^ 1]; },
   acak(h, lurus = 2) { const o = this.pilihan(h), L = []; for (const q of o) for (let i = 0; i < (Math.abs(this.sudut(h, q)) < .6 ? lurus : 1); i++) L.push(q); return pick(L); },
   lurus(h) { return this.pilihan(h).sort((a, b) => Math.abs(this.sudut(h, a)) - Math.abs(this.sudut(h, b)))[0]; },
   // dua jalur di simpang: ketemu nggak?

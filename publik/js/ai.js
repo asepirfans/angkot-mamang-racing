@@ -11,7 +11,6 @@ function stepCar(c, dt, thr, steer, hand, p, diam) {
   const vx = s * f - k * l, vz = k * f + s * l, nf = vx * s2 + vz * k2, nl = (-vx * k2 + vz * s2) * Math.exp(-(hand ? 1.2 : p.grip) * dt); f = Math.sign(f || 1) * Math.hypot(nf, nl * .25) * (Math.abs(nf) > .01 ? 1 : 0) || nf;
   c.vx = s2 * f - k2 * nl; c.vz = k2 * f + s2 * nl; c.f = f; c.lat = nl; if (c.w) { c.h += c.w * dt; c.w *= Math.exp(-3.6 * dt); if (Math.abs(c.w) < .02) c.w = 0; } if (diam) return 0; c.x += c.vx * dt; c.z += c.vz * dt; return hitWalls(c);
 }
-const LIM = HALF + 11;
 function hitWalls(c) {   // yang di jalan nggak boleh lewat garis depan bangunan: 8 m dari tengah jalan
   if (arena.aktif) return arena.dinding(c); if (c.tol) return tol.dinding(c);
   let hit = 0; const s = Math.sin(c.h), k = Math.cos(c.h), r = 8.05;
@@ -33,7 +32,7 @@ const railLanjut = (c, mau) => { if (c.turn === undefined) c.turn = mau !== unde
 function railPlace(c, far, dekat) {
   const lama = [c.he, c.t, c.turn, c.kx, c.kz, c.kh]; let dapat = !dekat;
   for (let q = 0; q < (dekat ? 110 : 40); q++) {
-    const e = pick(JR.jalan); c.he = e.i * 2 + (Math.random() < .5 ? 1 : 0); c.t = rnd(.06, .86); c.turn = undefined; if (dekat) { const p = JR.titik(e.i, c.he & 1 ? e.L * (1 - c.t) : e.L * c.t); if (Math.abs(p.x - far.x) > 170 || Math.abs(p.z - far.z) > 170) continue; } railPath(c); c.kx = c.kz = c.kh = 0; railPos(c); if (!far) break; const dx = c.x - far.x, dz = c.z - far.z, d = Math.hypot(dx, dz), mn = !dekat ? 70 : dekat < 40 ? dekat : (dx * Math.sin(camH) + dz * Math.cos(camH)) / (d || 1) > .35 ? 122 : dekat;
+    const e = pick(dekat ? JR.sekitar() : JR.jalan); c.he = e.i * 2 + (Math.random() < .5 ? 1 : 0); c.t = rnd(.06, .86); c.turn = undefined; if (dekat) { const p = JR.titik(e.i, c.he & 1 ? e.L * (1 - c.t) : e.L * c.t); if (Math.abs(p.x - far.x) > 170 || Math.abs(p.z - far.z) > 170) continue; } railPath(c); c.kx = c.kz = c.kh = 0; railPos(c); if (!far) break; const dx = c.x - far.x, dz = c.z - far.z, d = Math.hypot(dx, dz), mn = !dekat ? 70 : dekat < 40 ? dekat : (dx * Math.sin(camH) + dz * Math.cos(camH)) / (d || 1) > .35 ? 122 : dekat;
     if (d > mn && (!dekat || d < 168) && traffic.every(o => o === c || o.off || Math.hypot(o.x - c.x, o.z - c.z) > 11)) { dapat = true; break; }
   }
   if (!dapat && lama[0] !== undefined && JR.E[lama[0] >> 1]) { [c.he, c.t, c.turn, c.kx, c.kz, c.kh] = lama; railPath(c); railPos(c); return; }   // nggak ada tempat kosong: tetap di tempat lama

@@ -35,7 +35,7 @@ float fbm(vec2 p){return texture2D(fbT,p/32.).r;}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.13+7.7;a*=.5;}return s;}
 `;
-const wetU = { value: .45 }, gT = { value: 0 }, mirT = { value: null }, mirM = { value: new T.Matrix4() }, mirOn = { value: 0 }, kpU = { value: 0 }, soilU = { value: new T.Vector3() }, jT = { value: null }, jOn = { value: 0 };
+const wetU = { value: .45 }, gT = { value: 0 }, mirT = { value: null }, mirM = { value: new T.Matrix4() }, mirOn = { value: 0 }, kpU = { value: 0 }, soilU = { value: new T.Vector3() }, jT = { value: null }, jOn = { value: 0 }, jW = { value: new T.Vector3(-480, -480, 1 / 960) };
 // Tembok, trotoar, atap: kasih noda, retak, kotoran, tekstur plester dan paving
 function wallMat() {
   const m = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .88, metalness: 0, envMapIntensity: .55 });
@@ -57,13 +57,13 @@ function wallMat() {
 function roadMat() {
   const m = new T.MeshStandardMaterial({ color: '#fff', roughness: .9, metalness: 0, envMapIntensity: .7 });
   m.onBeforeCompile = s => {
-    pasangNz(s); Object.assign(s.uniforms, { wet: wetU, mT: mirT, mM: mirM, mO: mirOn, gt: gT, kp: kpU, soil: soilU, jT, jOn }); s.vertexShader = 'attribute vec3 gd;varying vec3 wP,gP;varying vec4 mP;uniform mat4 mM;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 wq=modelMatrix*vec4(transformed,1.);wP=wq.xyz;gP=wP+gd;mP=mM*wq;');
-    s.fragmentShader = `varying vec3 wP,gP;varying vec4 mP;uniform sampler2D mT;uniform float wet,mO,gt,kp,jOn;uniform sampler2D jT;uniform vec3 soil;float pud,gr;\n` + NOISE + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    pasangNz(s); Object.assign(s.uniforms, { wet: wetU, mT: mirT, mM: mirM, mO: mirOn, gt: gT, kp: kpU, soil: soilU, jT, jOn, jW }); s.vertexShader = 'attribute vec3 gd;varying vec3 wP,gP;varying vec4 mP;uniform mat4 mM;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 wq=modelMatrix*vec4(transformed,1.);wP=wq.xyz;gP=wP+gd;mP=mM*wq;');
+    s.fragmentShader = `varying vec3 wP,gP;varying vec4 mP;uniform sampler2D mT;uniform float wet,mO,gt,kp,jOn;uniform sampler2D jT;uniform vec3 soil,jW;float pud,gr;\n` + NOISE + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
      { vec2 q=gP.xz; float dist=length(wP-cameraPosition), fd=1.-smoothstep(18.,70.,dist); float big=fbm(q*.16), mid=fbm(q*.9+9.), g1=${ponsel ? 'vn(q*39.+5.)' : 'h21(floor(q*46.))'}, g2=vn(q*30.); gr=mix(.5,g1*.6+g2*.4,fd);
        vec3 c=vec3(.062,.062,.064)*(.72+.62*big)*(.86+.28*mid); c*=1.+(gr-.5)*.85*fd;
        vec2 pc=floor(q/vec2(9.,13.)); vec2 pf=fract(q/vec2(9.,13.)); float pr=h21(pc+3.); if(pr>.7){ vec2 e=abs(pf-.5); float in1=1.-smoothstep(.2+pr*.1,.215+pr*.1,max(e.x,e.y)); c=mix(c,vec3(.034,.034,.036)*(1.+(gr-.5)*.7),in1*.85); }
        float ck=abs(fbm(q*.55+4.)-.5); float cr=1.-smoothstep(.0,${ponsel ? '.0065' : '.0035'},ck);
-       vec2 lp=mod(q+210.+35.,70.)-35.; float jd=jOn>.5?texture2D(jT,(q+480.)/960.).r*16.:0.; float lane=jOn>.5?abs(abs(jd-3.)-.78):min(abs(abs(abs(lp.x)-3.)-.78)+step(abs(lp.y),6.)*9.,abs(abs(abs(lp.y)-3.)-.78)+step(abs(lp.x),6.)*9.); c*=1.-.24*smoothstep(.34,.0,lane);
+       vec2 lp=mod(q+210.+35.,70.)-35.; float jd=jOn>.5?texture2D(jT,(q-jW.xy)*jW.z).r*16.:0.; float lane=jOn>.5?abs(abs(jd-3.)-.78):min(abs(abs(abs(lp.x)-3.)-.78)+step(abs(lp.y),6.)*9.,abs(abs(abs(lp.y)-3.)-.78)+step(abs(lp.x),6.)*9.); c*=1.-.24*smoothstep(.34,.0,lane);
        float oil=smoothstep(.62,.8,fbm(q*.7+50.)); c*=1.-.35*oil;
        pud=smoothstep(.72-wet*.26,.78-wet*.24,vn(q*.085+20.)*.66+vn(q*.21+5.)*.26+.08*mid)*step(.05,wet); float damp=clamp(wet*1.1,0.,1.); c*=1.-.36*damp*(1.-pud); c=mix(c,vec3(.02,.021,.022),pud); if(kp>.5){ vec2 al=abs(lp); float dd=jOn>.5?jd:min(al.x,al.y); float edge=3.5+1.1*vn(q*.33)+.5*vn(q*1.9); float off=smoothstep(edge-.25,edge+.35,dd); vec3 so=soil*(.62+.7*big)*(.8+.4*mid)*(1.+(gr-.5)*.8); float peb=step(.93,h21(floor(q*13.)))*fd; so=mix(so,vec3(.3,.28,.24),peb*.55); float gs=smoothstep(4.9,6.1,dd+vn(q*1.3)*1.3); so=mix(so,vec3(.075,.1,.028)*(.6+.9*vn(q*9.)),gs*step(soil.r,.3)); float hole=smoothstep(.7,.8,vn(q*.6+40.)*.72+vn(q*2.7)*.2+vn(q*7.)*.1); off=max(off,hole*.9); so*=1.-.35*wet*(1.-pud); c=mix(c,mix(so,vec3(.055,.045,.03),pud*.75),off); pud*=mix(1.,.6,off); } diffuseColor.rgb=c; }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(mix(.92,.5,wet)-(gr-.5)*.2,mO>.5?.11:.36,pud);')
@@ -104,7 +104,7 @@ const post = {
   pass(m, to) { this.quad.material = m; ren.setRenderTarget(to); ren.render(this.sc, this.cam); },
   mirror(scene, cam) {   // render pantulan dunia dari bawah aspal
     const c = this.mcam, p = cam.getWorldPosition(new T.Vector3()), d = cam.getWorldDirection(new T.Vector3()); y2 = lengkung.aktif() ? lengkung.hb * 2 : 0; c.position.set(p.x, y2 - p.y, p.z); c.up.set(0, 1, 0); c.lookAt(p.x + d.x, y2 - p.y - d.y, p.z + d.z); c.far = 260; c.near = cam.near; c.updateMatrixWorld(); c.projectionMatrix.copy(cam.projectionMatrix); c.projectionMatrixInverse.copy(cam.projectionMatrixInverse); mirM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
-    for (const o of world.floor) o.visible = false; const a = ren.shadowMap.autoUpdate; ren.shadowMap.autoUpdate = false; ren.setRenderTarget(this.M); ren.clear(); ren.render(scene, c); ren.shadowMap.autoUpdate = a; for (const o of world.floor) o.visible = true; mirT.value = this.M.texture;
+    const lt = world.floor.map(o => o.visible); for (const o of world.floor) o.visible = false; const a = ren.shadowMap.autoUpdate; ren.shadowMap.autoUpdate = false; ren.setRenderTarget(this.M); ren.clear(); ren.render(scene, c); ren.shadowMap.autoUpdate = a; world.floor.forEach((o, i) => o.visible = lt[i]); mirT.value = this.M.texture;
   },
   render(scene, cam, gar = 0) {
     jOn.value = arena.aktif ? 0 : 1; const bk = lengkung.masuk(scene, cam); if (!scene.matrixWorldAutoUpdate) { lewati = true; scene.updateMatrixWorld(); lewati = false; } this.size(); gT.value = clock % 1000; const mir = !gar && this.q < 2 && !mudik.aktif; mirOn.value = 0; if (mir) { if (!((this.mk = (this.mk || 0) + 1) % 2 === 0 && mirT.value === this.M.texture)) this.mirror(scene, cam); mirOn.value = 1; } const sg = !gar && this.q > (ponsel && !opsi.mulus ? 2 : 1); if (sg) { ren.shadowMap.autoUpdate = false; if ((this.sk = (this.sk || 0) + 1) % 2 === 0) ren.shadowMap.needsUpdate = true; } ren.setRenderTarget(this.A); ren.clear(); ren.render(scene, cam); if (sg) ren.shadowMap.autoUpdate = true; if (bk) lengkung.keluar(cam);
