@@ -1,18 +1,34 @@
 // ===== Musik: orkes kecil yang main langsung di browser, plus lagu dari HP/laptop pemain =====
-const LAGU = [['koplo', 'Goyang Pantura', 'Koplo, kendangnya rancak'], ['ngebut', 'Ngebut Malam', 'Kencang, buat balapan'], ['phonk', 'Phonk Angkot', 'Bass berat dan cowbell'], ['santai', 'Sore di Sawah', 'Kacapi suling, adem'], ['tegang', 'Sirene di Belakang', 'Tegang, buat kabur']];
+// tiga lagu pertama rekaman utuh (assets/koplo_*.mp3), sisanya dimainin langsung sama kode
+const KASET = ['pantura', 'terminal', 'selatan'];
+const LAGU = [['pantura', 'Goyang Pantura', 'Koplo, kendangnya rancak'], ['terminal', 'Kopi Terminal', 'Koplo santai, ada akordeonnya'], ['selatan', 'Jalur Selatan', 'Koplo rock, buat ngebut'], ['ngebut', 'Ngebut Malam', 'Kencang, buat balapan'], ['phonk', 'Phonk Angkot', 'Bass berat dan cowbell'], ['santai', 'Sore di Sawah', 'Kacapi suling, adem'], ['tegang', 'Sirene di Belakang', 'Tegang, buat kabur']];
 const punya = [];   // lagu dari berkas pemain: {n, b}
 const Hz = n => 440 * 2 ** (n / 12);
+// radio YouTube: cuma di versi yang dihosting sendiri. Pemutar resminya harus kelihatan, minimal 200x200, jadi nongol di pojok
+const radio = {
+  on: 0, id: t => { try { const u = new URL(t); return (u.hostname === 'youtu.be' ? u.pathname.slice(1) : u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)/) || [])[1] || '').match(/^[\w-]{11}$/)?.[0] || ''; } catch { return ''; } },
+  bisa: () => SENDIRI() && /^https?:$/.test(location.protocol),
+  putar(t) { const id = this.id(t); if (!id || !this.bisa()) return false; this.mati(1); this.on = 1; const e = document.createElement('div'); e.id = 'radio'; e.innerHTML = `<iframe width="200" height="200" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" title="Radio angkot" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe><button type="button" aria-label="Matiin radio">Matiin radio</button>`; document.body.append(e); e.querySelector('button').onclick = () => this.mati(); const f = e.querySelector('iframe'); f.onload = () => { f.contentWindow.postMessage('{"event":"listening"}', '*'); setTimeout(() => this.keras(), 700); }; return true; },
+  keras() { const f = document.querySelector('#radio iframe'); if (f) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [Math.round((snd.on ? opsi.vMus : 0) * 100)] }), '*'); },
+  mati(diam) { const e = document.querySelector('#radio'); if (e) e.remove(); if (this.on && !diam) { ui.toast('Radio mati, balik ke musik game'); } this.on = 0; }
+};
 Object.assign(snd, {
   siapMusik() {
-    const c = this.ctx, g = this.mg = c.createGain(), k = c.createDynamicsCompressor(); g.gain.value = 0; g.connect(k).connect(c.destination); this.komp = k; const d = this.ec = c.createDelay(1), f = c.createGain(), l = c.createBiquadFilter(); d.delayTime.value = .29; f.gain.value = .34; l.type = 'lowpass'; l.frequency.value = 2400; d.connect(l).connect(f).connect(d); l.connect(g); this.kini = ''; this.st = 0; this.nt = 0; setInterval(() => this.detak(), 70);
+    const c = this.ctx, g = this.mg = c.createGain(), k = c.createDynamicsCompressor(); g.gain.value = 0; g.connect(k).connect(c.destination); this.komp = k; const d = this.ec = c.createDelay(1), f = c.createGain(), l = c.createBiquadFilter(); d.delayTime.value = .29; f.gain.value = .34; l.type = 'lowpass'; l.frequency.value = 2400; d.connect(l).connect(f).connect(d); l.connect(g); if (opsi.lagu === 'koplo') opsi.lagu = 'pantura'; this.kini = ''; this.st = 0; this.nt = 0; setInterval(() => this.detak(), 70);
   },
-  pilih() { if (!opsi.main) return ''; if (panggung.aktif) return 'koplo'; if (opsi.autoLagu && race) return 'ngebut'; if (opsi.autoLagu && heat >= 1 && mode === 'drive') return 'tegang'; if (/^f\d/.test(opsi.lagu) && !punya[+opsi.lagu.slice(1)]) return 'koplo'; return opsi.lagu; },
+  pilih() { if (radio.on) return ''; if (!opsi.main) return ''; if (panggung.aktif) return 'koplo'; if (opsi.autoLagu && race) return 'selatan'; if (opsi.autoLagu && heat >= 1 && mode === 'drive') return 'tegang'; if (/^f\d/.test(opsi.lagu) && !punya[+opsi.lagu.slice(1)]) return 'pantura'; return opsi.lagu; },
   detak() {
     const c = this.ctx; if (!c || c.state !== 'running') return; const want = this.on ? this.pilih() : '', t = c.currentTime; this.mg.gain.setTargetAtTime(want ? opsi.vMus * (adegan.on ? .16 : suara.rame() ? .42 : .95) : 0, t, .12);
-    if (want !== this.kini) { this.kini = want; this.st = 0; this.nt = t + .12; if (this.src) { try { this.src.stop(t + .1); } catch { } this.src = null; } if (want[0] === 'f' && punya[+want.slice(1)]) { const s = this.src = c.createBufferSource(); s.buffer = punya[+want.slice(1)].b; s.connect(this.mg); s.onended = () => { if (this.src === s) this.lanjut(1, 1); }; s.start(); } }
-    if (!want || this.src) return; if (this.nt < t - .1) this.nt = t + .05; while (this.nt < t + .42) { const T = this[want + '_'] || this.koplo_; this.nt += T.call(this, this.st++, this.nt); }
+    if (want !== this.kini) { this.kini = want; this.st = 0; this.nt = t + .12; if (this.src) { try { this.src.stop(t + .1); } catch { } this.src = null; } this.tk = null; if (KASET.includes(want)) this.putarK(want); else if (want[0] === 'f' && punya[+want.slice(1)]) { const s = this.src = c.createBufferSource(); s.buffer = punya[+want.slice(1)].b; s.connect(this.mg); s.onended = () => { if (this.src === s) this.lanjut(1, 1); }; s.start(); } }
+    if (!want || this.src || KASET.includes(want) && !this.gagalK) return; if (this.nt < t - .1) this.nt = t + .05; while (this.nt < t + .42) { const T = this[want + '_'] || this.koplo_; this.nt += T.call(this, this.st++, this.nt); }
   },
-  ulang() { if (this.ctx) { this.st = 0; this.nt = this.ctx.currentTime + .06; this.kini = this.pilih(); return this.nt; } return 0; },
+  // lagu rekaman: habis satu, nyambung ke koplo berikutnya. Di HP dibuka dengan mutu secukupnya biar memorinya irit
+  putarK(id) {
+    const tk = this.tk = {}, c = this.ctx; (this.kk && this.kk[0] === id ? Promise.resolve(this.kk[1]) : fetch(`assets/koplo_${id}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(a => new OfflineAudioContext(2, 1, ponsel ? 24000 : 44100).decodeAudioData(a))).then(b => {
+      if (this.tk !== tk) return; this.kk = [id, b]; this.gagalK = 0; const s = this.src = c.createBufferSource(); s.buffer = b; s.connect(this.mg); s.onended = () => { if (this.src !== s) return; this.src = null; this.putarK(KASET[(KASET.indexOf(id) + 1) % KASET.length]); }; s.start(c.currentTime + .08);
+    }).catch(() => { if (this.tk === tk) this.gagalK = 1; });
+  },
+  ulang() { if (this.ctx) { if (this.src) { try { this.src.stop(); } catch { } this.src = null; } this.tk = null; this.st = 0; this.nt = this.ctx.currentTime + .06; this.kini = this.pilih(); return this.nt; } return 0; },
   lanjut(d, auto) { const L = [...LAGU.map(l => l[0]), ...punya.map((_, i) => 'f' + i)], i = Math.max(0, L.indexOf(opsi.lagu)); opsi.lagu = L[(i + d + L.length) % L.length]; opsi.main = 1; if (auto) this.kini = ''; simpanOpsi(); if (mode !== 'title') ui.toast('Musik: ' + this.judul(opsi.lagu)); ui.segarMusik && ui.segarMusik(); },
   judul: id => id[0] === 'f' && punya[+id.slice(1)] ? punya[+id.slice(1)].n : (LAGU.find(l => l[0] === id) || LAGU[0])[1],
   // --- alat musik ---

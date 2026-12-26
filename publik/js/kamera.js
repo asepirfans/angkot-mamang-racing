@@ -1,6 +1,6 @@
 // ===== Pengaturan, sudut kamera, mode sinematik, mode foto, dan penyetel kelancaran =====
 const KEYO = 'angkot-mamang-opsi';
-const opsi = Object.assign({ cam: 0, obrol: 2, orang: 1, lagu: 'koplo', main: 1, autoLagu: 1, vMus: .6, vEfek: .8, vMesin: .55, grafik: 'auto' }, (() => { try { return JSON.parse(localStorage.getItem(KEYO)) || {}; } catch { return {}; } })());
+const opsi = Object.assign({ cam: 0, obrol: 2, orang: 1, lagu: 'pantura', yt: 'https://youtu.be/G-PG3R_HvxI', main: 1, autoLagu: 1, vMus: .6, vEfek: .8, vMesin: .55, grafik: 'auto' }, (() => { try { return JSON.parse(localStorage.getItem(KEYO)) || {}; } catch { return {}; } })());
 const simpanOpsi = () => { try { localStorage.setItem(KEYO, JSON.stringify(opsi)); } catch { } };
 
 // ---- kelancaran: tingkat grafis naik turun sendiri, targetnya 60 gambar per detik ----
@@ -27,6 +27,8 @@ const _fr = new T.Frustum(), _fm = new T.Matrix4(), _sp = new T.Sphere(new T.Vec
 // ---- sudut kamera ----
 const VIEW = [['dekat', 'Dekat'], ['jauh', 'Jauh'], ['atas', 'Dari atas'], ['kap', 'Bemper'], ['dalam', 'Kursi sopir'], ['sinema', 'Sinematik']];
 const orb = { y: 0, p: 0, t: 0, id: null }, kam = { d: 6.7, up: 0, ox: 0, oz: 0, shot: null, t: 0, last: '' };
+// kamera biasa: jarak, tinggi, natap sejauh mana, setinggi apa. Agak tinggi biar mobil di depan nggak ketutup atap
+const KM = { dekat: matchMedia('(pointer:coarse)').matches ? [6.2, 3.3, 9, .3] : [6.1, 3.15, 10, .9] };
 const viewKini = () => VIEW[opsi.cam] ? VIEW[opsi.cam][0] : 'dekat';
 function gantiView(i) { opsi.cam = (i === undefined ? opsi.cam + 1 : i) % VIEW.length; kam.shot = null; simpanOpsi(); ui.toast('Kamera: ' + VIEW[opsi.cam][1]); }
 const _kv = new T.Vector3(), _kw = new T.Vector3(), tempelB = (x, y, z, o) => { const b = busMesh.userData.body; b.updateWorldMatrix(true, false); return b.localToWorld(o.set(x, y, z)); };
@@ -38,7 +40,7 @@ function kameraMain(dt) {
   if (V === 'dalam') { tempelB(.46, 1.42, .37, _kv); tempelB(6, 1.12, .37, _kw); if (orb.y || orb.p) { const a = Math.atan2(_kw.x - _kv.x, _kw.z - _kv.z) - orb.y; _kw.set(_kv.x + Math.sin(a) * 5, _kv.y - .3 - orb.p * 3, _kv.z + Math.cos(a) * 5); } cam.position.copy(_kv); u.body.getWorldPosition(cv); cam.up.set(0, 1, 0).applyQuaternion(u.body.getWorldQuaternion(aq)); cam.lookAt(_kw); fv = tall ? 84 : 72; }
   else if (V === 'kap') { tempelB(2.3, .82, 0, _kv); tempelB(9, .72, 0, _kw); cam.position.copy(_kv); cam.lookAt(_kw); fv = (tall ? 84 : 72) + sp * 12; }
   else {
-    const [D0, H0, L0, Y0] = { dekat: [6.6, 2.7, 4, 1.42], jauh: [10.5, 4.1, 5, 1.5], atas: [11, 13.5, 7, .4] }[V], a = camH + orb.y, D = D0 + (tall ? 1.6 : 0), acc = clamp((bus.f - (kam.pf === undefined ? bus.f : kam.pf)) / Math.max(dt, .004), -14, 14); kam.pf = bus.f; kam.acc = lerp(kam.acc || 0, acc, 1 - Math.exp(-3 * dt)); kam.d = D + sp * 1.7 + kam.acc * .045;
+    const [D0, H0, L0, Y0] = { dekat: KM.dekat, jauh: [8.6, 4.1, 9, 1.1], atas: [11, 13.5, 7, .4] }[V], a = camH + orb.y, D = D0 + (tall ? 1.1 : 0), acc = clamp((bus.f - (kam.pf === undefined ? bus.f : kam.pf)) / Math.max(dt, .004), -14, 14); kam.pf = bus.f; kam.acc = lerp(kam.acc || 0, acc, 1 - Math.exp(-3 * dt)); kam.d = D + sp * 1 + kam.acc * .04;
     // ada kendaraan nempel di belakang? kamera naik, jadi nggak masuk ke dalam bodinya
     let up = 0; const bx = bus.x - Math.sin(a) * kam.d, bz = bus.z - Math.cos(a) * kam.d; if (V !== 'atas') for (const c of [...traffic, ...cops, ...lawan()]) { if (c.off) continue; const U = ukur(c), dx = bx - c.x, dz = bz - c.z, al = Math.abs(dx * Math.sin(c.h) + dz * Math.cos(c.h)), la = Math.abs(dx * Math.cos(c.h) - dz * Math.sin(c.h)); if (al < U[0] + 1.5 && la < U[1] + 1.1) up = Math.max(up, U[3] + 1 - H0); } kam.up += (up - kam.up) * (1 - Math.exp(-6 * dt));
     const H = H0 + sp * .1 + kam.up, cp = Math.cos(orb.p), sn = Math.sin(orb.p); _kv.set(bus.x - Math.sin(a) * kam.d * cp, H + sn * kam.d, bus.z - Math.cos(a) * kam.d * cp); if (_kv.y < .5) _kv.y = .5; const ox = _kv.x, oz = _kv.z; hitCam(_kv); const e = 1 - Math.exp(-9 * dt); kam.ox += (_kv.x - ox - kam.ox) * e; kam.oz += (_kv.z - oz - kam.oz) * e; cam.position.set(ox + kam.ox, _kv.y, oz + kam.oz);

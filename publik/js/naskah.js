@@ -2,7 +2,7 @@
 const TOKOH = {   // nama, model, nada suara, warna baju digelapin
   mamang: [() => G.name, 'mamang', 150], udin: ['Udin', 'kenek', 215], istri: ['Teh Lilis', 'teteh', 290], neng: ['Neng', 'sd_p', 390], bapak: ['Bapak', 'tani', 118], jabrik: ['Kang Jabrik', 'karyawan', 128, '#c4babc'], broto: ['Om Broto', 'rt', 105],
   juragan: ['Juragan Haji', 'bapak', 140], pakde: ['Pakde Kumis', 'pakde', 122], euis: ['Teh Euis', 'rini', 270], laut: ['Neng Laut', 'mahasiswi', 255], jarot: ['Bang Jarot', 'preman', 98], codet: ['Kang Codet', 'preman', 100], polisi: ['Pak Polisi', 'polisi', 135],
-  encep: ['Mang Encep', 'ojek', 160], jek: ['Jek Ronda', 'preman', 112], karang: ['Bang Karang', 'otoy', 125], dollar: ['Bang Dollar', 'mahasiswa', 120], mira: ['Ceu Mira', 'ibu', 240], asing: ['Nomor nggak dikenal', 'karyawan', 128, '#23252b']
+  encep: ['Mang Encep', 'ojek', 160], kb: ['Kang Bensin', 'ojek', 160], jek: ['Jek Ronda', 'preman', 112], karang: ['Bang Karang', 'otoy', 125], dollar: ['Bang Dollar', 'mahasiswa', 120], mira: ['Ceu Mira', 'ibu', 240], asing: ['Nomor nggak dikenal', 'karyawan', 128, '#23252b']
 };
 const BABK = { kampung: ['Bab 1', 'Setoran Pertama'], pesisir: ['Bab 2', 'Utang yang Nggak Pernah Ada'], kota: ['Bab 3', 'Orang Dalam'], bekasi: ['Bab 4', 'Side B'] };
 // adegan: bagian demi bagian. p tempat, j jam, s sepia, c pemeran [x, z, arah], m mobil [siapa, x, z, arah], b isi [siapa, kata, kamera]

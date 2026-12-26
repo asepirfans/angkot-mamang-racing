@@ -32,12 +32,12 @@ const place = id => PLACES.find(p => p.id === id);
 const DESTS = PLACES.filter(p => p.dest);
 
 const TYPES = [
-  { n: 'Ibu pulang pasar', av: ['ibu', 'bude', 'teteh'], w: 4, say: ['Mang, ongkosnya jangan mahal-mahal ya', 'Awas belanjaan saya, Mang!', 'Pelan-pelan, telor saya pecah nanti'] },
-  { n: 'Anak sekolah', av: ['sd_l', 'sd_p'], small: 1, w: 3, say: ['Mang, klakson dong!', 'Ngebut Mang, telat upacara!', 'Mang, boleh duduk di depan?'] },
-  { n: 'Anak muda', av: ['mahasiswi', 'rini', 'teteh'], w: 3, say: ['Setel lagu dong, Mang', 'Bayar pelajar ya, Mang', 'Buset, angkotnya keren!'] },
-  { n: 'Pelajar', av: ['mahasiswa', 'sma', 'sma'], w: 3, say: ['Mang, saya ada kelas pagi nih', 'Ini lewat kampus kan, Mang?', 'Dosen saya killer, Mang. Tancap!'] },
-  { n: 'Karyawan', av: ['karyawan', 'rini'], w: 3, say: ['Jangan ngetem lama ya, Mang', 'Bisa cepetan dikit?', 'Macet mulu ya hari ini'] },
-  { n: 'Bapak-bapak', av: ['bapak', 'pakde', 'rt', 'rt'], w: 3, say: ['Dulu ongkos cuma seratus perak, Mang', 'Santai aja, Mang. Saya pensiunan', 'Mang, tau tukang pijet sini?'] }
+  { n: 'Ibu pulang pasar', av: ['ibu', 'bude', 'teteh'], w: 4, say: ['Mang, ongkosnya jangan mahal-mahal ya', 'Awas belanjaan saya, Mang!', 'Pelan-pelan, telor saya pecah nanti', 'Mang, di depan suka ada polisi tidur, pelan ya', 'Ini angkot wangi juga ya, Mang', 'Jangan ngerem dadakan, Mang. Belanjaan saya lari'] },
+  { n: 'Anak sekolah', av: ['sd_l', 'sd_p'], small: 1, w: 3, say: ['Mang, klakson dong!', 'Ngebut Mang, telat upacara!', 'Mang, boleh duduk di depan?', 'Mang, salip yang itu, Mang!', 'Mang, tadi ada kucing naik motor!', 'Asik, angkotnya goyang-goyang!'] },
+  { n: 'Anak muda', av: ['mahasiswi', 'rini', 'teteh'], w: 3, say: ['Setel lagu dong, Mang', 'Bayar pelajar ya, Mang', 'Buset, angkotnya keren!', 'Mang, pendinginnya alami ya', 'Lagunya pas banget sama suasana hati', 'Pelan aja, Mang. Lagi dandan nih'] },
+  { n: 'Pelajar', av: ['mahasiswa', 'sma', 'sma'], w: 3, say: ['Mang, saya ada kelas pagi nih', 'Ini lewat kampus kan, Mang?', 'Dosen saya killer, Mang. Tancap!', 'Kalau saya ketiduran, bangunin ya, Mang', 'Boleh utang dulu nggak, Mang? Bercanda', 'Kampus saya yang gerbangnya biru, Mang'] },
+  { n: 'Karyawan', av: ['karyawan', 'rini'], w: 3, say: ['Jangan ngetem lama ya, Mang', 'Bisa cepetan dikit?', 'Macet mulu ya hari ini', 'Semoga bos saya juga telat', 'Mang, lewat jalan tikus aja', 'Akhirnya bisa duduk juga'] },
+  { n: 'Bapak-bapak', av: ['bapak', 'pakde', 'rt', 'rt'], w: 3, say: ['Dulu ongkos cuma seratus perak, Mang', 'Santai aja, Mang. Saya pensiunan', 'Mang, tau tukang pijet sini?', 'Nyetirnya halus juga, Mang', 'Pinggang saya kerasa kalau lewat lubang', 'Angin dari pintu angkot paling enak'] }
 ];
 
 // ban = detik buat ganti ban, lari = kecepatan beli bensin, per = harga bensin yang ditawar, sergap/kejar = peluang. kartu: [nama, 0-5, keterangan]
@@ -48,13 +48,13 @@ const KENEKS = [
   { id: 'none', n: 'Tanpa kenek', cap: 'Susah', wage: 0, d: 'Hemat upah. Tapi 1 dari 4 penumpang kabur nggak bayar, dan semua masalah lu yang beresin.', sapa: 'Sendiri aja lah. Irit.', evade: .25, speed: 3, radius: 7.5, tip: 1, ban: 20, lari: .62, jajan: 0, per: 1, sergap: .2, kejar: .15, col: '#999', kartu: [['Teriak', 0, 'Cuma klakson'], ['Ganti ban', 1, '20 detik'], ['Bensin', 1, 'Jalan kaki'], ['Ongkos', 1, 'Suka kabur']] }
 ];
 const KENEK_SAY = {
-  call: ['{d}, {d}! Kosong, kosong!', 'Ayo naik, masih muat sepuluh!', 'Geser dikit, geser! {d}, {d}!', 'Yok yang {d}, langsung berangkat!'],
+  call: ['{d}, {d}! Kosong, kosong!', 'Ayo naik, masih muat sepuluh!', 'Geser dikit, geser! {d}, {d}!', 'Yok yang {d}, langsung berangkat!', 'Ayo, ayo! Sebentar lagi penuh!', 'Angkot, angkot! Murah, cepat, sampai!', 'Naik, Kak! Panas hujan tetap jalan!'],
   board: ['Tarik, Mang!', 'Geser Bu, geser. Muat, muat!', 'Awas kepala!'],
   drop: ['Kiri, kiri!', 'Kiri Mang, ada yang turun!', 'Ongkosnya, Kak!'],
-  crash: ['Astaga, Mang! Pelan!', 'Aduh, lecet deh!', 'Mang, matanya dipake!'],
-  cop: ['Mang! Polisi, Mang! GAS!', 'Belok, Mang! Belok!', 'Cari gang, Mang!'],
-  full: ['Penuh, Mang! Jalan!'],
-  safe: ['Hahaha, lolos, Mang!', 'Gila, jantung saya copot!']
+  crash: ['Astaga, Mang! Pelan!', 'Aduh, lecet deh!', 'Mang, matanya dipake!', 'Rem, Mang! Rem!', 'Untung pintunya masih nempel.', 'Pelan, Mang! Nyawa cuma satu!'],
+  cop: ['Mang! Polisi, Mang! GAS!', 'Belok, Mang! Belok!', 'Cari gang, Mang!', 'Jangan berhenti, Mang! Terus!', 'Mereka makin dekat, Mang!'],
+  full: ['Penuh, Mang! Jalan!', 'Udah mentok, Mang! Tarik!'],
+  safe: ['Hahaha, lolos, Mang!', 'Gila, jantung saya copot!', 'Udah aman, Mang. Kaki saya masih gemetar.', 'Mang, kita kayak di film!']
 };
 
 const PATTERNS = [

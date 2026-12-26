@@ -1,4 +1,11 @@
 // ===== Kehabisan bensin: telepon Kang Bensin, suruh kenek beli, atau dorong =====
+// telepon Kang Bensin: mamang yang nelepon, Kang Bensin yang jawab di ujung sana
+const TELP_KB = [
+  [['mamang', 'Halo, Kang Bensin? Mogok nih, bensin habis.'], ['kb', 'Lagi-lagi, Mang. Posisinya di mana?'], ['mamang', 'Di pinggir jalan, nggak bisa ke mana-mana.'], ['kb', 'Siap. Tunggu di situ, saya meluncur.']],
+  [['mamang', 'Kang, tolongin. Jarum bensinnya udah tidur.'], ['kb', 'Jarumnya apa sopirnya yang tidur, Mang?'], ['mamang', 'Dua-duanya. Cepetan ya, Kang.'], ['kb', 'Oke, siapin uang pas ya.']],
+  [['mamang', 'Kang, ini gw. Biasa, haus lagi.'], ['kb', 'Angkotnya apa Mamang yang haus?'], ['mamang', 'Angkotnya. Kalau gw udah ngopi.'], ['kb', 'Hahaha. Berangkat sekarang, Mang!']],
+  [['mamang', 'Halo, Kang. Masih buka nggak?'], ['kb', 'Masih, Mang. Saya mah nggak pernah tutup.'], ['mamang', 'Kirimin bensin ya. Angkot gw mogok.'], ['kb', 'Siap. Jangan ditinggal tidur ya.']]
+];
 const KB = { isi: 40, harga: 60000 }, KN = { isi: 30, per: 900, jajan: 5000 };
 const bensin = {
   m: null, k: null, ditawari: false,   // m = motor Kang Bensin, k = kenek yang lagi jalan kaki
@@ -9,7 +16,7 @@ const bensin = {
   batal() { jatoh.batal(); if (this.m) { trash(this.m.c.mesh); if (this.m.o) trash(this.m.o); if (this.m.j) this.buangJ(this.m.j); this.m = null; } if (this.k) { trash(this.k.g); if (this.k.j) this.buangJ(this.k.j); this.k = null; } if (busMesh && busMesh.userData.ken) busMesh.userData.ken.visible = true; this.ditawari = false; },
   telepon() {
     snd.start(); for (const t of [0, .5]) { snd.tone(440, .32, 'sine', .12, t); snd.tone(480, .32, 'sine', .12, t); } const o = JR.N.filter(n => { if (n.ujung) return 0; const d = JR.jarak(n.x, n.z, bus.x, bus.z); return d > 75 && d < 190; }), q = pick(o.length ? o : JR.N.filter(n => !n.ujung)), r = JR.rute(q.x, q.z, bus.x, bus.z), c = newCar({ x: q.x, z: q.z, h: JR.pos(r.h[0], r.s0).h, moto: 1, mesh: makeCar('motor', '#1c7a3e') }); scene.add(c.mesh);
-    const j = this.jerigen('#1f5f9c'); j.position.set(.0, 1.16, -.82); j.rotation.y = 0; c.mesh.userData.body.add(j); this.m = { c, f0: 'datang', t: 0, jb: j }; ui.say('kenek', 'Halo, Kang? Bensin, Kang. Mogok nih!'); ui.toast('Kang Bensin meluncur. Tunggu di tempat ya!');
+    const j = this.jerigen('#1f5f9c'); j.position.set(.0, 1.16, -.82); j.rotation.y = 0; c.mesh.userData.body.add(j); this.m = { c, f0: 'datang', t: 0, jb: j }; telpon.sambung(kocok(TELP_KB, 'telpkb')); ui.toast('Kang Bensin lagi ke sini. Tunggu di tempat ya!');
   },
   suruh() {
     const p = this.pom().p, kn = kenek(), diri = tanpaKenek(), g = makePerson({ av: diri ? 'mamang' : G.kenek }); g.scale.setScalar(.95); const [x, z] = this.sisi(1.5, -.2), j = this.jerigen('#c4291f'); scene.add(g); g.add(j); this.k = { g, j, x, z, h: bus.h + Math.PI / 2, f: 'pergi', t: 0, p, kn, diri, per: KN.per * kn.per, n: Math.min(KN.isi, Math.floor((G.money - kn.jajan) / (KN.per * kn.per))) }; if (diri) return ui.say('kenek', 'Ya udah, gw jalan sendiri. Titip angkotnya ya!'); ui.say('kenek', pick(['Siap, Mang! Jagain sandal saya.', 'Lagi-lagi saya. Ya udah, Mang.', 'Oke Mang, kembaliannya buat saya ya!']));
@@ -22,13 +29,14 @@ const bensin = {
     if (this.m) this.tikMotor(dt); if (this.k) this.tikKenek(dt); const K = busMesh.userData.ken; if (K) K.visible = !this.k && !bocor.g;
   },
   tikMotor(dt) {
-    const m = this.m, c = m.c; m.t += dt; const al = (c.x - bus.x) * Math.sin(bus.h) + (c.z - bus.z) * Math.cos(bus.h);
+    const m = this.m, c = m.c; if (m.f0 === 'datang' && telpon.L && !telpon.id) { m.t = 0; c.mesh.visible = false; return; } c.mesh.visible = true; m.t += dt;   // teleponnya kelar dulu, baru berangkat
+    const al = (c.x - bus.x) * Math.sin(bus.h) + (c.z - bus.z) * Math.cos(bus.h);
     if (m.f0 === 'datang') {
       const [px, pz] = this.sisi(-2.55, al > 0 ? .4 : -1.4), d = Math.hypot(px - c.x, pz - c.z), [tx, tz, e, mid] = navStep(c.x, c.z, px, pz); if (m.t > 45 && d > 16) { const [a, b] = this.sisi(-2.5, -11); Object.assign(c, { x: a, z: b, h: bus.h, vx: 0, vz: 0, f: 0 }); m.t = 20; }
       if (d < 7 && Math.abs(bus.f) < 1) { m.f0 = 'parkir'; m.t = 0; m.a = [c.x, c.z, c.h]; m.b = [px, pz, bus.h + (al > 0 ? Math.PI : 0)]; } else driveTo(c, tx, tz, d < 18 ? Math.max(5, Math.abs(bus.f) + 3) : mid && e < 18 ? 8 : 15.5, { acc: 9, grip: 8, brake: 20 }, dt);
     } else if (m.f0 === 'parkir') {
       const e = smooth(0, 1, m.t / 1.1); c.x = lerp(m.a[0], m.b[0], e); c.z = lerp(m.a[1], m.b[1], e); c.h = m.a[2] + wrap(m.b[2] - m.a[2]) * e; c.f = 3 * (1 - e); c.vx = c.vz = 0;
-      if (m.t > 1.15) { m.f0 = 'isi'; m.t = 0; m.n = 0; c.f = 0; const r = c.mesh.userData.rider; if (r) r.visible = false; m.jb.visible = false; m.o = makePerson({ av: 'ojek', helm: '#1c7a3e' }); m.j = this.jerigen('#1f5f9c'); scene.add(m.o, m.j); ui.say('pax', pick(['Bensin, Mang! Untung sinyal lagi bagus.', 'Mogok lagi, mogok lagi. Langganan saya nih.', 'Isi dulu, curhatnya nanti.'])); }
+      if (m.t > 1.15) { m.f0 = 'isi'; m.t = 0; m.n = 0; c.f = 0; const r = c.mesh.userData.rider; if (r) r.visible = false; m.jb.visible = false; m.o = makePerson({ av: 'ojek', helm: '#1c7a3e' }); m.j = this.jerigen('#1f5f9c'); scene.add(m.o, m.j); layani.balas = { t: .1, b: ['pax', kocok(['Bensin, Mang! Untung sinyal lagi bagus.', 'Mogok lagi, mogok lagi. Langganan saya nih.', 'Isi dulu, curhatnya nanti.', 'Nih, Mang. Masih anget dari pom.']), { av: 'ojek', nm: 'Kang Bensin', x: c.x, z: c.z }], lalu: ['mamang', kocok(['Makasih, Kang. Penyelamat banget.', 'Cepat juga lu, Kang.', 'Besok-besok gw isi dari pagi deh.'])] }; }
     } else if (m.f0 === 'isi') {
       if (Math.abs(bus.f) > 1.5) { this.pulang(m, 'Kang Bensin ditinggal. Isinya baru separuh jalan.'); return; } this.nuang(m.o, m.j, -1, dt, m.t, m.n / KB.isi); const s = Math.min(KB.isi - m.n, KB.isi / 4.2 * dt); m.n += s; G.fuel = Math.min(100, G.fuel + s);
       if (m.t > 4.4) { const u = this.bayar(KB.harga); this.isi(0); snd.coin(); ui.pop('Bensin +' + KB.isi + '%'); this.pulang(m, u ? `Uangmu kurang, sisanya masuk utang. Total ${rp(KB.harga)}` : `Bayar Kang Bensin ${rp(KB.harga)}`); }

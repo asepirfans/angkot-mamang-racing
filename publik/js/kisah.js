@@ -57,9 +57,11 @@ const adegan = {
 const telpon = {
   Q: [], L: null, i: 0, t: 0, jeda: 0,
   masuk(id) { if (!TELPON[id] || kisah.D().d[id]) return; this.jeda = Math.max(this.jeda, this.Q.length || this.L ? 45 : 3.5); this.Q.push(id); },
-  tutup() { suara.diam(); const e = $('#telp'); if (e) e.hidden = true; if (this.L) { kisah.D().d[this.id] = 1; this.L = null; this.jeda = 45; kejadian.t = Math.min(kejadian.t, 80); } },
+  // telepon lepas, bukan bagian cerita
+  sambung(L) { if (this.L) return; this.id = null; this.L = L; this.i = -1; this.t = 1.1; },
+  tutup() { suara.diam(); const e = $('#telp'); if (e) e.hidden = true; if (this.L) { if (!this.id) { this.L = null; return; } kisah.D().d[this.id] = 1; this.L = null; this.jeda = 45; kejadian.t = Math.min(kejadian.t, 80); } },
   tik(dt) {
-    if (this.L) { if (heat >= 1 || race || cine) { this.Q.unshift(this.id); this.L = null; this.jeda = 6; $('#telp').hidden = true; return; } if ((this.t -= dt) <= 0) this.lanjut(); return; } if (!this.Q.length || heat >= 1 || race || sprint || tugas || misi.r || kejadian.r || obrol.on || cine || officer) return; if ((this.jeda -= dt) > 0) return; this.id = this.Q.shift(); this.L = TELPON[this.id]; this.i = -1; if (this.L[0][0] !== 'udin') for (let i = 0; i < 2; i++) { snd.tone(880, .09, 'square', .07, i * .26); snd.tone(1175, .09, 'square', .07, i * .26 + .1); } this.lanjut();
+    if (this.L) { if (heat >= 1 || race || cine) { if (this.id) this.Q.unshift(this.id); this.L = null; this.jeda = 6; $('#telp').hidden = true; return; } if ((this.t -= dt) <= 0) this.lanjut(); return; } if (!this.Q.length || heat >= 1 || race || sprint || tugas || misi.r || kejadian.r || obrol.on || cine || officer) return; if ((this.jeda -= dt) > 0) return; this.id = this.Q.shift(); this.L = TELPON[this.id]; this.i = -1; if (this.L[0][0] !== 'udin') for (let i = 0; i < 2; i++) { snd.tone(880, .09, 'square', .07, i * .26); snd.tone(1175, .09, 'square', .07, i * .26 + .1); } this.lanjut();
   },
   lanjut() { const q = this.L && this.L[++this.i]; if (!q) { this.tutup(); save(); return; } const e = $('#telp'), m = e.querySelector('img'); e.hidden = false; m.src = adegan.muka(q[0]); m.classList.toggle('siluet', q[0] === 'asing'); e.querySelector('b').textContent = adegan.nama(q[0]); e.querySelector('p').textContent = q[1]; this.t = Math.max(2.4 + q[1].length * .052, suara.ngomong(q[1], { s: suara.tokoh(q[0]), v: .46, utama: 1, fx: q[0] === 'mamang' || q[0] === 'udin' ? '' : 'telp' }) + .9); }
 };

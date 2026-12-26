@@ -3,15 +3,15 @@ const suara = {
   ix: null, pk: {}, jd: new Map(), sm: {}, kini: null, duk: 0,
   // siapa pakai suara yang mana
   V: { ibu: 'ibu', bude: 'bude', teteh: 'lilis', mahasiswi: 'laut', rini: 'rini', sd_p: 'neng', sd_l: 'anak', mahasiswa: 'dollar', sma: 'sma', karyawan: 'karya', bapak: 'juragan', pakde: 'pakde', rt: 'broto', preman: 'jarot', polisi: 'polisi', ojek: 'encep', tani: 'bapak', petani: 'bapak', mamang: 'mamang', kenek: 'udin', udin: 'udin', otoy: 'otoy' },
-  T: { istri: 'lilis', bapak: 'bapak', jabrik: 'karya', juragan: 'juragan', euis: 'rini', karang: 'otoy', mira: 'ibu' },
+  T: { kb: 'encep', istri: 'lilis', bapak: 'bapak', jabrik: 'karya', juragan: 'juragan', euis: 'rini', karang: 'otoy', mira: 'ibu' },
   PR: new Set(['ibu', 'bude', 'lilis', 'laut', 'rini', 'neng', 'anak']),
   // kalau rekaman orangnya nggak ada, pakai yang paling mirip umurnya
   MIRIP: { anak: 'neng', neng: 'laut', bude: 'ibu', lilis: 'laut', rini: 'laut', sma: 'dollar', karya: 'dollar', encep: 'dollar', pakde: 'juragan', broto: 'juragan', bapak: 'juragan', jarot: 'juragan' },
   av(a) { return this.V[a] || 'mamang'; }, tokoh(k) { return this.T[k] || k; },
-  daftar() { return this.ixP || (this.ixP = fetch('assets/suara.json').then(r => { if (!r.ok) throw r.status; return r.json(); }).then(j => { this.ix = j; for (const n of [...(G && pemula.latihan() ? ['latihan'] : []), 'umum', 'jalan', 'panggil_' + MAP.id]) this.pak(n); }).catch(() => { setTimeout(() => this.ixP = null, 8000); })); },
+  daftar() { return this.ixP || (this.ixP = fetch('assets/suara.json').then(r => { if (!r.ok) throw r.status; return r.json(); }).then(j => { this.ix = j; for (const n of [...(G && pemula.latihan() ? ['latihan'] : []), 'umum', 'jalan', 'panggil_' + MAP.id]) this.pak(n); setTimeout(() => { for (const n of ['ng_mamang', 'ng_' + (G ? G.kenek : '')]) if (j[n]) this.pak(n); }, 4000); }).catch(() => { setTimeout(() => this.ixP = null, 8000); })); },
   pak(n) { if (!this.pk[n]) { this.pk[n] = fetch('assets/suara_' + n + '.mp3').then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }); this.pk[n].catch(() => setTimeout(() => delete this.pk[n], 8000)); } return this.pk[n]; },
   // cari rekamannya: suara orang itu dulu, kalau nggak ada yang sejenis, terakhir siapa aja
-  cari(s, t) { if (!this.ix) return null; for (const n in this.ix) { const L = this.ix[n][t]; if (!L) continue; const q = L[s] ? s : L[this.MIRIP[s]] ? this.MIRIP[s] : Object.keys(L).find(k => this.PR.has(k) === this.PR.has(s)) || Object.keys(L)[0]; return [n, ...L[q], n + '|' + L[q][0]]; } if (window.lockQ) (window.bisuL = window.bisuL || new Set()).add(s + '|' + t); return null; },
+  cari(s, t) { if (!this.ix) return null; for (const pas of [1, 0]) for (const n in this.ix) { const L = this.ix[n][t]; if (!L || pas && !L[s]) continue; const q = L[s] ? s : L[this.MIRIP[s]] ? this.MIRIP[s] : Object.keys(L).find(k => this.PR.has(k) === this.PR.has(s)) || Object.keys(L)[0]; return [n, ...L[q], n + '|' + L[q][0]]; } if (window.lockQ) (window.bisuL = window.bisuL || new Set()).add(s + '|' + t); return null; },
   async isi(q) { const [n, a, l, , k] = q; let b = this.jd.get(k); if (b) { this.jd.delete(k); this.jd.set(k, b); return b; } b = await snd.ctx.decodeAudioData((await this.pak(n)).slice(a, a + l)); this.jd.set(k, b); if (this.jd.size > 16) this.jd.delete(this.jd.keys().next().value); return b; },
   // o: s suara, v keras, pan, utama (dialog utama, cuma satu), fx telp|kaset, redup 0..1 (makin jauh makin mendem), lalu (dipanggil pas selesai)
   ngomong(teks, o = {}) {
