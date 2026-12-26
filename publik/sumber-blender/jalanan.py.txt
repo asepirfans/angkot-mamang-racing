@@ -1,0 +1,131 @@
+"""Elf, bus, truk bak, delman, becak. Koordinat game: x maju, y atas, z kanan (pintu di kiri = z minus)."""
+import sys, os, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from mobil import *
+OUT = os.environ.get('KELUAR', './')
+SF = lambda H: (lambda p, sg: [(x, y, H.side(x, y, sg, .001)) for x, y in dens(p, .06)], lambda p, sg: [(H.front(z, y, sg, .001), y, z) for z, y in dens(p, .06)])
+def selesai(name, b, P, seals, gl, ratio, X=None, Y=None, eye=(6, 2.4, 4.6), at=(0, 1.1, 0), deci=.5):
+    allo = [smooth(o, 40) for o in P + seals + gl]; one = join(([b] if b else []) + allo, name)
+    uvp = None
+    if X: uvp = {'paint': lambda Pn, N: np.stack([(Pn[:, 0] - X[0]) / (X[1] - X[0]), np.where(np.repeat(Pn.reshape(-1, 3, 3)[:, :, 2].mean(1) > 0, 3), .5, 0) + np.clip((Pn[:, 1] - Y[0]) / (Y[1] - Y[0]), 0, 1) * .5], 1)}
+    if '--render' in sys.argv: render(name + '.png', eye, at, (800, 480), samples=10)
+    one2 = one.copy(); one2.data = one.data.copy(); bpy.context.scene.collection.objects.link(one2)
+    if deci < 1: decimate(one2, deci); smooth(one2, 42)
+    hi, n = pack([one2], uvp, rays=14, dist=.5, targets=[one]); L = one.copy(); L.data = one.data.copy(); bpy.context.scene.collection.objects.link(L); decimate(L, ratio); smooth(L, 50); lo, n2 = pack([L], uvp, rays=12, dist=.5, targets=[one])
+    json.dump({'hi': hi, 'lo': lo}, open(OUT + name + '.json', 'w'), separators=(',', ':')); print(name, n, n2, os.path.getsize(OUT + name + '.json') // 1024, 'KB', round(time.time() - T0), 'dtk')
+def roda(P, x, z, r, w=.22):   # velg polos, bannya dipasang di game
+    pass
+def elf():
+    reset(); H = Hull([[.36, -2.78, 2.62, .84], [.46, -2.84, 2.74, .9], [.62, -2.86, 2.8, .93], [.9, -2.87, 2.8, .94], [.92, -2.87, 2.795, .932], [1.12, -2.87, 2.76, .935], [1.2, -2.865, 2.72, .93], [1.6, -2.85, 2.6, .92], [2.05, -2.82, 2.45, .895], [2.28, -2.78, 2.3, .86]], 3, 10, 104); S, F = SF(H); P = []
+    win = [rrect(1.62, 2.36, 1.28, 1.98, .06, lean1=-.2), rrect(.62, 1.46, 1.28, 1.98, .06), rrect(-.46, .5, 1.28, 1.98, .06), rrect(-1.56, -.58, 1.28, 1.98, .06), rrect(-2.62, -1.68, 1.28, 1.98, .06)]
+    kiri = [win[0]] + win[2:]; door = rrect(.6, 1.46, .5, 2.06, .06)
+    gr = [S(rrect(1.54, 2.5, .5, 2.06, .06, lean1=-.22), s) for s in (1, -1)] + [F(rrect(-.75, .75, .6, 2.08, .06), -1), F(rrect(-.8, .8, .98, 1.18, .03), 1)]
+    b, gl, se = bodi(H, .36, 2.28, 2.2, [(1, q) for q in win] + [(-1, q) for q in kiri], [(-1, door)], [(1, rrect(-.8, .8, 1.26, 2.02, .08, lean0=.06, lean1=-.06), np.array([.95, .3, 0]) * .16)], [(-1, rrect(-.62, .62, 1.3, 1.96, .08), (.14, 0, 0))], [(1.95, .47), (-1.62, .47)], gr, [rbox(.16, .2, .9, .02, 'tepi', 2, (2.78, .78, 0))], rise=.09)
+    for s in (1, -1):
+        P += [patch(H, s * .5, s * .84, .66, .9, 'lensa', 1, .002), patch(H, s * .51, s * .83, .67, .89, 'krom', 1, -.03), lathe([(0, .04), (.03, .035), (.034, .01)], 'bohlam', 14, 'x', (2.74, .78, s * .62)), patch(H, s * .74, s * .86, .93, 1.0, 'amber', 1, .003), patch(H, s * .7, s * .86, .7, .95, 'merah', -1, .004, 6, 6, .002), patch(H, s * .7, s * .86, .96, 1.08, 'amber', -1, .004, 6, 4, .002)]
+        P += [tube([(2.3, 1.42, H.side(2.3, 1.42, s)), (2.5, 1.5, s * 1.08), (2.5, 1.72, s * 1.12)], .013, 'plastik', 8), rbox(.07, .36, .2, .03, 'plastik', 3, (2.5, 1.62, s * 1.13)), tube([(x, .66, H.side(x, .66, s, .006)) for x in np.linspace(-1.1, 1.4, 18)], .016, 'plastik', 8), tube([(x, 2.29, H.side(x, 2.28, s, .004)) for x in np.linspace(-2.6, 2.1, 24)], .014, 'atap', 8)]
+    # spatbor, bemper, kisi, rak atap, tangga belakang
+    for x in (1.95, -1.62):
+        for s in (1, -1): P.append(tube([(x + .48 * math.cos(a), .36 + .48 * math.sin(a), H.side(x + .48 * math.cos(a), max(.37, .36 + .48 * math.sin(a)), s, .006)) for a in np.linspace(.05, math.pi - .05, 24)], .016, 'plastik', 8))
+    for x in (1.95, -1.62):
+        for s in (1, -1):
+            v = []; N = 14
+            for i in range(N + 1): a = -.05 + (math.pi + .1) * i / N; v += [(x + .475 * math.cos(a), .36 + .475 * math.sin(a), s * .42), (x + .475 * math.cos(a), .36 + .475 * math.sin(a), s * .92)]
+            v.append((x, .36, s * .42)); P.append(obj(v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(N)] + [(2 * i, 2 * i + 2, len(v) - 1) for i in range(N)], 'karet'))
+    for i in range(5): P.append(rbox(.03, .014, .88, .003, 'krom', 1, (2.79, .7 + i * .04, 0)))
+    P += [rbox(.12, .2, 1.86, .05, 'bemper', 3, (2.8, .5, 0)), rbox(.12, .18, 1.8, .05, 'bemper', 3, (-2.9, .5, 0)), rbox(.02, .12, .44, .004, 'kuning', 1, (2.87, .5, 0)), rbox(.02, .12, .44, .004, 'kuning', 1, (-2.97, .5, 0))]
+    for z in (-.7, .7): P.append(tube([(-2.5, 2.52, z), (1.0, 2.52, z)], .02, 'logam', 8))
+    for x in np.linspace(-2.5, 1.0, 8): P += [tube([(x, 2.52, -.7), (x, 2.52, .7)], .014, 'logam', 6)] + [tube([(x, 2.36, z), (x, 2.52, z)], .014, 'logam', 6) for z in (-.7, .7)]
+    for z in (.45, .72): P.append(tube([(-2.93, .62, z), (-2.95, 2.3, z), (-2.7, 2.52, z)], .015, 'logam', 6))
+    for i in range(6): P.append(tube([(-2.94, .8 + i * .28, .45), (-2.94, .8 + i * .28, .72)], .012, 'logam', 6))
+    seats(P, [(1.75, (.45, -.42)), (.2, (.55, .08)), (-.7, (.55, .08, -.5)), (-1.5, (.55, .08, -.5)), (-2.3, (.55, .08, -.5))], .82); P += [rbox(4.9, .04, 1.7, 0, 'interior', 1, (-.1, .5, 0)), rbox(.34, .26, 1.6, .06, 'interior', 3, (2.4, 1.12, 0)), lathe([(.19, 0), (.21, .014), (.21, -.014)], 'plastik', 24, 'x', (2.08, 1.24, .45), (0, 0, .6))]
+    selesai('elf', b, P, se, gl, .12, (-2.95, 2.95), (.3, 2.4), (6.6, 2.4, -5.2), (0, 1.2, 0), .27)
+def bus():
+    reset(); H = Hull([[.42, -5.1, 5.0, 1.17], [.55, -5.2, 5.14, 1.23], [.8, -5.24, 5.2, 1.25], [1.25, -5.25, 5.2, 1.25], [1.27, -5.25, 5.195, 1.243], [1.6, -5.25, 5.16, 1.245], [2.5, -5.22, 5.04, 1.235], [2.95, -5.15, 4.86, 1.2], [3.1, -5.08, 4.74, 1.16]], 3, 13, 128); S, F = SF(H); P = []
+    win = [rrect(-4.95 + i * 1.33, -3.72 + i * 1.33, 1.55, 2.62, .07) for i in range(6)] + [rrect(3.05, 3.75, 1.4, 2.62, .07)]; lft = win[:6]; doors = [rrect(3.72, 4.6, .55, 2.66, .06), rrect(-.95, -.02, .55, 2.66, .06)]
+    lft = [w for i, w in enumerate(win[:6]) if i != 3]; gr = [S(rrect(-2.3 + i * 1.25, -1.15 + i * 1.25, .62, 1.2, .03), 1) for i in range(4)] + [F(rrect(-.95, .95, .65, 1.35, .05), -1)]
+    arch = [cyl(.56, .8, 'tepi', 40, axis='z', loc=(x, .5, s * 1.1)) for x in (3.0, -2.95) for s in (1, -1)]
+    b, gl, se = bodi(H, .42, 3.1, 2.9, [(1, q) for q in win] + [(-1, q) for q in lft], [(-1, d) for d in doors], [(1, rrect(-1.1, 1.1, 1.42, 2.78, .12, lean0=.05, lean1=-.05), np.array([.97, .2, 0]) * .2)], [(-1, rrect(-.85, .85, 1.75, 2.6, .1), (.16, 0, 0))], [], gr, arch, rise=.13, wall=.045)
+    for s in (1, -1):
+        P += [patch(H, s * .62, s * 1.12, .72, 1.0, 'lensa', 1, .002), patch(H, s * .64, s * 1.1, .74, .98, 'krom', 1, -.03)] + [lathe([(0, .05), (.05, .04), (.055, .01)], 'bohlam', 14, 'x', (5.13, .86, s * q)) for q in (.74, .96)] + [patch(H, s * .95, s * 1.12, 1.0, 1.45, 'merah', -1, .004, 6, 6, .002), patch(H, s * .95, s * 1.12, .8, .98, 'amber', -1, .004, 6, 4, .002)]
+        P += [tube([(4.9, 2.6, s * 1.15), (5.25, 2.55, s * 1.32), (5.28, 2.1, s * 1.36)], .022, 'plastik', 8), rbox(.09, .5, .26, .04, 'plastik', 3, (5.26, 1.95, s * 1.37))]
+        for x in (3.0, -2.95):
+            v = []; N = 16
+            for i in range(N + 1): a = -.1 + (math.pi + .2) * i / N; v += [(x + .57 * math.cos(a), .5 + .57 * math.sin(a), s * .7), (x + .57 * math.cos(a), .5 + .57 * math.sin(a), s * 1.235)]
+            v.append((x, .5, s * .7)); P.append(obj(v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(N)] + [(2 * i, 2 * i + 2, len(v) - 1) for i in range(N)], 'karet'))
+    P += [rbox(.14, .26, 2.4, .06, 'bemper', 3, (5.18, .58, 0)), rbox(.14, .24, 2.4, .06, 'bemper', 3, (-5.24, .58, 0)), rbox(.02, .14, .5, .004, 'kuning', 1, (5.26, .58, 0)), rbox(.02, .14, .5, .004, 'kuning', 1, (-5.32, .58, 0)), rbox(1.9, .26, 1.5, .1, 'atap', 3, (-.6, 3.27, 0)), rbox(1.0, .16, 1.0, .07, 'atap', 3, (-3.6, 3.22, 0)), rbox(9.8, .05, 2.2, 0, 'interior', 1, (0, .78, 0)), rbox(.4, .5, 2.0, .1, 'interior', 3, (4.75, 1.2, 0)), lathe([(.24, 0), (.26, .016), (.26, -.016)], 'plastik', 24, 'x', (4.4, 1.55, .6), (0, 0, .5))]
+    for d in doors:
+        for k in (0, 1): x0 = d[0][0]; 
+    for x in np.linspace(-4.7, 2.9, 9): P += [rbox(.5, .14, .95, .05, 'jok', 2, (x, 1.22, s * .68)) for s in (1, -1)] + [rbox(.14, .75, .95, .05, 'jok', 2, (x - .26, 1.6, s * .68)) for s in (1, -1)]
+    # daun pintu kaca
+    for d0, d1 in ((3.74, 4.58), (-.93, -.04)): P += [rbox((d1 - d0) / 2 - .02, 2.0, .03, .01, 'paint', 1, (d0 + (d1 - d0) * k, 1.6, -1.2)) for k in (.25, .75)] + [rbox((d1 - d0) / 2 - .16, 1.5, .04, .01, 'kaca', 1, (d0 + (d1 - d0) * k, 1.78, -1.2)) for k in (.25, .75)]
+    selesai('bus', b, P, se, gl, .12, (-5.3, 5.3), (.35, 3.3), (10.5, 3.4, -7.8), (0, 1.6, 0), .25)
+def truk():
+    reset(); H = Hull([[.52, 1.12, 2.66, .86], [.62, 1.06, 2.78, .92], [.85, 1.05, 2.82, .945], [1.15, 1.05, 2.81, .95], [1.17, 1.05, 2.805, .942], [1.4, 1.05, 2.76, .945], [1.9, 1.07, 2.62, .925], [2.3, 1.1, 2.48, .89], [2.42, 1.13, 2.42, .87]], 3, 9, 96); S, F = SF(H); P = []
+    dw = rrect(1.42, 2.42, 1.42, 2.14, .06, lean1=-.12); gr = [S(rrect(1.3, 2.5, .66, 2.2, .05, lean1=-.12), s) for s in (1, -1)] + [F(rrect(-.82, .82, .95, 1.3, .03), 1)]
+    b, gl, se = bodi(H, .52, 2.42, 2.55, [(s, dw) for s in (1, -1)], [], [(1, rrect(-.8, .8, 1.42, 2.2, .08, lean0=.05, lean1=-.05), np.array([.96, .27, 0]) * .18)], [(-1, rrect(-.6, .6, 1.5, 2.1, .07), (.12, 0, 0))], [], gr, [cyl(.52, .7, 'tepi', 40, axis='z', loc=(1.95, .46, s * .9)) for s in (1, -1)], rise=.1)
+    for s in (1, -1): P += [patch(H, s * .52, s * .84, .98, 1.2, 'lensa', 1, .002), patch(H, s * .53, s * .83, .99, 1.19, 'krom', 1, -.03), lathe([(0, .04), (.03, .035), (.034, .01)], 'bohlam', 14, 'x', (2.75, 1.09, s * .64)), patch(H, s * .72, s * .86, .82, .9, 'amber', 1, .004), tube([(2.5, 1.6, s * .92), (2.68, 1.7, s * 1.1), (2.7, 1.95, s * 1.12)], .013, 'plastik', 8), rbox(.07, .4, .2, .03, 'plastik', 3, (2.7, 1.85, s * 1.14))]
+    P += [rbox(.14, .24, 1.96, .05, 'bemper', 3, (2.8, .62, 0)), rbox(.02, .12, .44, .004, 'kuning', 1, (2.88, .62, 0)), rbox(.3, .28, 1.6, .06, 'interior', 3, (2.4, 1.3, 0)), lathe([(.2, 0), (.22, .014), (.22, -.014)], 'plastik', 24, 'x', (2.1, 1.42, .42), (0, 0, .6))]; seats(P, [(1.55, (.42, -.42))], 1.0)
+    for i in range(5): P.append(rbox(.03, .016, 1.0, .003, 'krom', 1, (2.8, 1.0 + i * .045, 0)))
+    for s in (1, -1): P += [rbox(5.3, .18, .08, .01, 'logam', 1, (-.3, .72, s * .4)), rbox(.7, .34, .36, .04, 'logam', 2, (.35, .62, s * .72)), rbox(.012, .42, .5, .004, 'karet', 1, (-2.45, .5, s * .72))]
+    P += [cyl(.055, 1.6, 'logam', 14, axis='z', loc=(-1.6, .46, 0)), lathe([(0, .14), (.13, .11), (.17, 0), (.13, -.11), (0, -.14)], 'logam', 18, 'x', (-1.6, .46, 0)), rbox(3.95, .1, 2.06, .01, 'kayu', 1, (-.98, .98, 0))]
+    # bak: papan kayu bercat, tiang besi, papan belakang
+    for s in (1, -1):
+        P += [rbox(3.95, .235, .05, .012, 'paint', 1, (-.98, 1.17 + j * .25, s * 1.02)) for j in range(4)] + [rbox(.07, 1.06, .05, .008, 'logam', 1, (-2.85 + i * .62, 1.52, s * 1.06)) for i in range(7)] + [rbox(3.99, .06, .1, .012, 'paint', 2, (-.98, 2.18, s * 1.02)), rbox(.03, .2, .14, .01, 'merah', 2, (-2.99, .86, s * .86)), rbox(.03, .08, .14, .01, 'amber', 2, (-2.99, 1.0, s * .86))]
+    P += [rbox(.05, 1.02, 2.0, .012, 'atap', 1, (-2.96, 1.55, 0)), rbox(.05, 1.3, 2.0, .012, 'paint', 1, (.98, 1.7, 0)), rbox(.07, .07, 2.06, .012, 'paint', 2, (-2.96, 2.1, 0))]
+    import random; random.seed(3)
+    for i in range(20): o = rbox(.85, .32, .6, .13, 'karung', 4, (-2.4 + (i % 5) * .72, 1.24 + (i // 10) * .34, (-.62, 0, .62, 0)[(i // 5) % 4] + random.uniform(-.12, .12)), (random.uniform(-.1, .1), random.uniform(-.3, .3), random.uniform(-.08, .08))); P.append(o)
+    selesai('truk', b, P, se, gl, .13, (-3.05, 2.95), (.5, 2.6), (6.8, 2.6, -5.4), (0, 1.2, 0), .3)
+def kuda():
+    """badan kuda dari bola lunak, dilebur jadi satu permukaan halus"""
+    def lebur(L, m, res=.035, name='k'):
+        md = bpy.data.metaballs.new(name); o = bpy.data.objects.new(name, md); bpy.context.scene.collection.objects.link(o); md.resolution = res; md.render_resolution = res; md.threshold = .35
+        for (x, y, z), r, sc in L:
+            e = md.elements.new(type='ELLIPSOID'); e.co = B(x, y, z); e.radius = r * 1.55; e.size_x, e.size_y, e.size_z = sc[0], sc[2], sc[1]
+        bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o, do_unlink=True); q = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(q); me.materials.clear(); me.materials.append(mat(m)); return q
+    jalur = lambda pts, k=8: [((x, y, z), r, (1, 1, w)) for (x, y, z, r, w) in [tuple(np.array(pts[i]) + (np.array(pts[i + 1]) - np.array(pts[i])) * t / k) for i in range(len(pts) - 1) for t in range(k)] + [pts[-1]]]
+    badan = jalur([(-.72, 1.1, 0, .25, .95), (-.45, 1.12, 0, .285, .95), (-.05, 1.06, 0, .28, 1.0), (.35, 1.08, 0, .28, .92), (.58, 1.12, 0, .235, .8)], 5) + jalur([(.6, 1.2, 0, .2, .7), (.82, 1.45, 0, .15, .7), (1.0, 1.7, 0, .115, .75), (1.06, 1.78, 0, .11, .8)], 6) + jalur([(1.08, 1.78, 0, .115, .75), (1.25, 1.66, 0, .09, .72), (1.42, 1.5, 0, .068, .8)], 6) + [((1.0, 1.93, s * .055), .04, (.6, 1.7, .6)) for s in (1, -1)]
+    P = [lebur(badan, 'kuda')]
+    kaki = lambda x, z, dp: lebur(jalur([(x, .98, z, .14 if not dp else .12, .8), (x + (.0 if dp else -.02), .78, z, .095, .85), (x + (.02 if dp else .04), .56, z, .062, .95), (x + (.0 if dp else -.05), .5, z, .052, 1)], 5), 'kudaA', .03), lambda: 0
+    # kaki atas dan bawah dipisah supaya bisa diayun: pangkal paha di (0, 0), lutut di (0, 0)
+    P.append(lebur(jalur([(0, .06, 0, .13, .7), (0, -.14, 0, .1, .8), (0, -.34, 0, .066, .95), (0, -.44, 0, .058, 1)], 5), 'kudaA', .03)); P.append(lebur(jalur([(0, .0, 0, .056, 1), (0, -.2, 0, .04, 1), (0, -.38, 0, .044, 1), (.03, -.45, 0, .05, 1)], 5), 'kudaB', .025)); P.append(xf(lathe([(0, .04), (.045, .04), (.062, -.03), (0, -.03)], 'kudaB', 14), (.04, -.49, 0)))
+    # surai dan ekor
+    v = []; f = []
+    for i in range(15): t = i / 14; x = 1.02 - .52 * t; y = 1.93 - .52 * t; v += [(x - .02, y, .02), (x - .13 - .03 * math.sin(i * 2.1), y - .04, .075), (x - .02, y, -.02), (x - .13 - .03 * math.sin(i * 1.7), y - .04, -.075)]
+    for i in range(14): f += [(4 * i, 4 * i + 1, 4 * i + 5, 4 * i + 4), (4 * i + 2, 4 * i + 3, 4 * i + 7, 4 * i + 6)]
+    P.append(obj(v, f, 'surai')); P.append(loft([(x, y, .05 + .04 * math.sin(t * 3.1), .05 + .03 * math.sin(t * 3.1), .2, 2) for t, x, y in [(q, -.9 - .16 * math.sin(q * 2.2), 1.2 - .75 * q) for q in np.linspace(0, 1, 9)]], 'surai', 10)); P.append(loft([(1.06, 1.93, .02, .03, .4, 2), (1.14, 1.88, .03, .035, .5, 2), (1.22, 1.78, .015, .02, .6, 2)], 'surai', 8))
+    # tali kekang dan pelana
+    P += [tube([(1.2, 1.74 + .1 * math.cos(a), .085 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 14)[:-1]], .009, 'merah', 6, closed=True), tube([(1.33, 1.58 + .085 * math.cos(a), .07 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 14)[:-1]], .009, 'merah', 6, closed=True), tube([(.42 + .05 * math.cos(a), 1.09 + .31 * math.cos(a), .29 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 20)[:-1]], .018, 'merah', 6, closed=True), tube([(-.05, 1.07 + .3 * math.cos(a), .3 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 20)[:-1]], .016, 'kuning', 6, closed=True), rbox(.02, .16, .05, .01, 'merah', 1, (1.16, 2.0, 0))]
+    selesai('kuda', None, P, [], [], .3, eye=(3, 1.6, -3), at=(.1, .9, 0), deci=.45)
+def ruji(P, x, z, r, m='kayu', n=12, w=.05): P += [lathe([(r - .05, -w / 2), (r, -w / 2), (r, w / 2), (r - .05, w / 2)], m, 40, 'z', (x, r, z), closed=True), lathe([(r, -w / 2 + .004), (r + .012, -w / 2 + .004), (r + .012, w / 2 - .004), (r, w / 2 - .004)], 'karet', 40, 'z', (x, r, z), closed=True), cyl(.07, .16, 'logam', 18, axis='z', loc=(x, r, z), bev=.01)] + [tube([(x + .05 * math.cos(a), r + .05 * math.sin(a), z), (x + (r - .04) * math.cos(a), r + (r - .04) * math.sin(a), z)], .014, m, 6) for a in np.linspace(0, 2 * math.pi, n + 1)[:-1]]
+def delman():
+    reset(); P = []; X0 = -.95
+    # bak penumpang, bangku, atap melengkung
+    P += [rbox(1.5, .06, 1.16, .01, 'kayu', 1, (0, .8, 0)), rbox(1.5, .4, .04, .012, 'paint', 2, (0, 1.03, .58)), rbox(1.5, .4, .04, .012, 'paint', 2, (0, 1.03, -.58)), rbox(.04, .5, 1.16, .012, 'paint', 2, (.75, 1.06, 0)), rbox(.4, .1, 1.08, .04, 'jok', 3, (.42, 1.1, 0)), rbox(1.0, .1, .3, .04, 'jok', 3, (-.2, 1.06, .4)), rbox(1.0, .1, .3, .04, 'jok', 3, (-.2, 1.06, -.4))]
+    for s in (1, -1): P += [tube([(1.5 * k - .75, 1.25, s * .58), (1.5 * k - .75, 2.12, s * .58)], .022, 'krom', 8) for k in (0, .5, 1)] + [rbox(1.5, .03, .05, .01, 'kuning', 1, (0, 1.25, s * .59)), tube([(.7, .82, s * .5), (1.5, .86, s * .42), (3.1, 1.06, s * .4)], .032, 'paint', 10)]
+    v = []; n = 12
+    for i in range(2):
+        for j in range(n + 1): a = math.pi * j / n; v.append(((-.92, .98)[i], 2.12 + .3 * math.sin(a), .68 * math.cos(a)))
+    o = obj(v, [(j, j + 1, n + 2 + j, n + 1 + j) for j in range(n)], 'atap'); q = o.modifiers.new('s', 'SOLIDIFY'); q.thickness = .02; P.append(bake(o))
+    for i in range(16):
+        for s in (1, -1): P.append(rbox(.09, .11, .015, .006, ('merah', 'kuning')[i % 2], 1, (-.86 + i * .117, 2.06, s * .675)))
+    P += [rbox(.3, .03, .5, .01, 'kayu', 1, (-.9, .5, 0)), tube([(-.75, .8, .2), (-.9, .5, .2)], .014, 'logam', 6), tube([(-.75, .8, -.2), (-.9, .5, -.2)], .014, 'logam', 6), cyl(.035, 1.5, 'logam', 12, axis='z', loc=(0, .56, 0)), cyl(.06, .12, 'krom', 14, loc=(.95, 1.45, .6)), cyl(.05, .1, 'bohlam', 14, loc=(.95, 1.45, .6)), cyl(.06, .12, 'krom', 14, loc=(.95, 1.45, -.6))]
+    for s in (1, -1): P += [tube([(x, .72 - .1 * (1 - (x / .6) ** 2), s * .45) for x in np.linspace(-.6, .6, 10)], .022, 'logam', 6)]
+    selesai('delman', None, P, [], [], .35, eye=(4, 2.0, -3.6), at=(.4, 1.1, 0), deci=1)
+def ruji_():
+    reset(); P = []; ruji(P, 0, 0, .56); selesai('ruji', None, P, [], [], .4, deci=1)
+def becak():
+    reset(); P = []
+    P += [rbox(.72, .05, .98, .02, 'paint', 2, (.62, .52, 0)), rbox(.5, .14, .92, .05, 'jok', 3, (.45, .68, 0)), rbox(.12, .55, .92, .05, 'jok', 3, (.2, .98, 0), (0, 0, .12)), rbox(.05, .62, 1.0, .015, 'paint', 2, (.12, .95, 0), (0, 0, .12)), rbox(.3, .04, .8, .01, 'logam', 1, (1.1, .36, 0))]
+    for s in (1, -1):
+        v = [(.1, .5, s * .5), (.98, .5, s * .5), (1.0, .72, s * .5), (.6, .84, s * .5), (.12, 1.0, s * .5)]; o = obj(v, [(0, 1, 2, 3, 4)], 'paint'); q = o.modifiers.new('s', 'SOLIDIFY'); q.thickness = .025; P.append(bake(o)); P += [tube([(.12, 1.0, s * .5), (.6, .85, s * .5), (1.0, .73, s * .5)], .016, 'krom', 8), tube([(.1, .98, s * .48), (.04, 1.62, s * .46)], .013, 'krom', 6), tube([(1.0, .72, s * .5), (.98, 1.55, s * .46)], .011, 'krom', 6)]
+    v = []; n = 10
+    for i in range(6):
+        for j in range(n + 1): t = j / n * 2 - 1; x = -.02 + i * .215; v.append((x, 1.56 + .16 * math.sin(math.pi * i / 5) + .07 * (1 - t * t), .53 * t))
+    o = obj(v, [(i * (n + 1) + j, i * (n + 1) + j + 1, (i + 1) * (n + 1) + j + 1, (i + 1) * (n + 1) + j) for i in range(5) for j in range(n)], 'atap'); q = o.modifiers.new('s', 'SOLIDIFY'); q.thickness = .012; P.append(bake(o))
+    # rangka sepeda pengemudi di belakang
+    P += [tube(p, .02, 'paint', 8) for p in ([(.1, .42, 0), (-.45, .34, 0), (-1.05, .33, 0)], [(-.45, .34, 0), (-.62, .95, 0)], [(.08, .9, 0), (-.6, .86, 0)], [(-.62, .8, 0), (-1.05, .33, 0)])] + [tube([(.02, 1.02, -.34), (.02, 1.02, .34)], .018, 'krom', 8), rbox(.26, .07, .17, .03, 'jok', 3, (-.64, 1.0, 0)), cyl(.11, .02, 'logam', 20, axis='z', loc=(-.45, .34, .05)), tube([(-.45, .34, .05), (-.45, .5, .05), (-.45, .5, .14)], .012, 'logam', 6), tube([(-.45, .34, -.05), (-.45, .18, -.05), (-.45, .18, -.14)], .012, 'logam', 6)]
+    P += [rbox(.6, .2, .015, .004, 'kuning', 1, (.5, .62, s * .52)) for s in (1, -1)]
+    selesai('becak', None, P, [], [], .35, eye=(3, 1.7, -2.8), at=(0, .8, 0), deci=1)
+if __name__ == '__main__':
+    T0 = time.time(); import mobil; mobil.T0 = T0
+    if sys.argv[1] == 'kuda': reset()
+    {'elf': elf, 'bus': bus, 'truk': truk, 'kuda': kuda, 'delman': delman, 'becak': becak, 'ruji': ruji_}[sys.argv[1]]()

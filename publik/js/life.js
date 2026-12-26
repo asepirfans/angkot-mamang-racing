@@ -1,6 +1,6 @@
 // ===== Isi kota biar hidup: pejalan kaki, pedagang, ayam, burung =====
 const peds = [], hens = [], birds = [], sellers = [], parkir = [];
-function sidewalkSpot() { const e = pick(JR.sekitar(180)); if (JR.D.bb && e.L > 200) { let s, p, n = 0; do { s = rnd(60, e.L - 60); p = JR.titik(e.i, s); } while (++n < 14 && Math.hypot(p.x - bus.x, p.z - bus.z) > 165); return { e: e.i, lat: pick([-1, 1]) * rnd(6.9, 8.3), a: s - 49, b: s + 49, dir: pick([-1, 1]) }; } return { e: e.i, lat: pick([-1, 1]) * rnd(6.9, 8.3), a: 11, b: Math.max(12, e.L - 11), dir: pick([-1, 1]) }; }
+function sidewalkSpot() { const e = pick(JR.sekitar(180)); if (JR.D.bb && e.L > 200) { let s, p, n = 0; do { s = rnd(60, e.L - 60); p = JR.titik(e.i, s); } while (++n < 14 && Math.hypot(p.x - bus.x, p.z - bus.z) > 165); return { e: e.i, lat: pick([-1, 1]) * rnd(6.95, 7.2), a: s - 49, b: s + 49, dir: pick([-1, 1]) }; } return { e: e.i, lat: pick([-1, 1]) * rnd(6.95, 7.2), a: 11, b: Math.max(12, e.L - 11), dir: pick([-1, 1]) }; }
 function buildLife(scene) {
   peds.length = hens.length = birds.length = sellers.length = parkir.length = 0; const kp = MAP.kind !== 'kota';
   for (let i = 0; i < (kp ? 12 : 16); i++) { const s = sidewalkSpot(), m = makePerson(kp && i < 5 ? { av: 'petani' } : orangBaru(pick(TYPES))); scene.add(m); peds.push({ m, s, p: rnd(s.a, s.b), sp: rnd(1, 1.8), jump: 0, off: 0 }); }

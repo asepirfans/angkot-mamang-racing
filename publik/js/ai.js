@@ -17,8 +17,8 @@ function hitWalls(c) {   // yang di jalan nggak boleh lewat garis depan bangunan
   const push = (nx, nz, d) => { c.x += nx * d; c.z += nz * d; const v = c.vx * nx + c.vz * nz; if (v < 0) { hit = Math.max(hit, -v); c.vx -= nx * v * 1.35; c.vz -= nz * v * 1.35; } };
   for (const o of [1.15, -1.15]) {
     const x = c.x + s * o, z = c.z + k * o, q = JR.dekat(x, z); if (q.d <= r) continue; const E = JR.E[q.e], n = q.s < .05 ? JR.N[E.a] : q.s > E.L - .05 ? JR.N[E.b] : null;
-    if (n && n.ujung) { const m = q.s < .05 ? -1 : 1, ax = q.tx * m, az = q.tz * m, al = (x - q.x) * ax + (z - q.z) * az, la = (x - q.x) * az - (z - q.z) * ax; if (al > 11) push(-ax, -az, al - 11); if (Math.abs(la) > r) { const t = Math.sign(la); push(-az * t, ax * t, Math.abs(la) - r); } continue; }
-    push((q.x - x) / q.d, (q.z - z) / q.d, q.d - r);
+    if (n && n.ujung) { const m = q.s < .05 ? -1 : 1, ax = q.tx * m, az = q.tz * m, al = (x - q.x) * ax + (z - q.z) * az, la = (x - q.x) * az - (z - q.z) * ax; if (al > 11) push(-ax, -az, al - 11); const rs = r + q.w - 6; if (Math.abs(la) > rs) { const t = Math.sign(la); push(-az * t, ax * t, Math.abs(la) - rs); } continue; }
+    push((q.x - x) / q.da, (q.z - z) / q.da, q.d - r);
   }
   return hit;
 }
@@ -26,22 +26,22 @@ function hitWalls(c) {   // yang di jalan nggak boleh lewat garis depan bangunan
 // ---- lalu lintas biasa: jalan di rel jalur kiri ----
 const traffic = [];
 // c.he = arah ruas sekarang, c.turn = arah berikutnya kalau lagi di simpang, c.t = 0..1 di jalurnya
-function railPath(c) { c.J = c.turn === undefined ? JR.lajur(c.he) : JR.belok(c.he, c.turn); c.len = Math.max(.5, c.J.len); }
-const railLanjut = (c, mau) => { if (c.turn === undefined) c.turn = mau !== undefined && mau !== null ? mau : JR.acak(c.he); else { c.he = c.turn; c.turn = undefined; } railPath(c); };
+function railPath(c) { const l = JR.jalurnya(c.he, c); c.J = c.turn === undefined ? JR.lajur(c.he, l) : JR.belok(c.he, c.turn, l, JR.jalurnya(c.turn, c)); c.len = Math.max(.5, c.J.len); }
+const railLanjut = (c, mau) => { if (c.turn === undefined) c.turn = mau !== undefined && mau !== null ? mau : JR.acak(c.he, 2, c.mw); else { c.he = c.turn; c.turn = undefined; } railPath(c); };
 // dekat = jarak minimum: mobil ditaruh di sekitar pemain, tapi nggak nongol di depan mata
 function railPlace(c, far, dekat) {
   const lama = [c.he, c.t, c.turn, c.kx, c.kz, c.kh]; let dapat = !dekat;
   for (let q = 0; q < (dekat ? 110 : 40); q++) {
-    const e = pick(dekat ? JR.sekitar() : JR.jalan); c.he = e.i * 2 + (Math.random() < .5 ? 1 : 0); c.t = rnd(.06, .86); c.turn = undefined; if (dekat) { const p = JR.titik(e.i, c.he & 1 ? e.L * (1 - c.t) : e.L * c.t); if (Math.abs(p.x - far.x) > 170 || Math.abs(p.z - far.z) > 170) continue; } railPath(c); c.kx = c.kz = c.kh = 0; railPos(c); if (!far) break; const dx = c.x - far.x, dz = c.z - far.z, d = Math.hypot(dx, dz), mn = !dekat ? 70 : dekat < 40 ? dekat : (dx * Math.sin(camH) + dz * Math.cos(camH)) / (d || 1) > .35 ? 122 : dekat;
+    const e = pick(dekat ? JR.sekitar() : JR.jalan); if (c.mw && e.w < c.mw && q < 90) continue; c.he = e.i * 2 + (Math.random() < .5 ? 1 : 0); c.t = rnd(.06, .86); c.turn = undefined; if (dekat) { const p = JR.titik(e.i, c.he & 1 ? e.L * (1 - c.t) : e.L * c.t); if (Math.abs(p.x - far.x) > 170 || Math.abs(p.z - far.z) > 170) continue; } railPath(c); c.kx = c.kz = c.kh = 0; railPos(c); if (!far) break; const dx = c.x - far.x, dz = c.z - far.z, d = Math.hypot(dx, dz), mn = !dekat ? 70 : dekat < 40 ? dekat : (dx * Math.sin(camH) + dz * Math.cos(camH)) / (d || 1) > .35 ? 122 : dekat;
     if (d > mn && (!dekat || d < 168) && traffic.every(o => o === c || o.off || Math.hypot(o.x - c.x, o.z - c.z) > 11)) { dapat = true; break; }
   }
   if (!dapat && lama[0] !== undefined && JR.E[lama[0] >> 1]) { [c.he, c.t, c.turn, c.kx, c.kz, c.kh] = lama; railPath(c); railPos(c); return; }   // nggak ada tempat kosong: tetap di tempat lama
   c.sp = dekat ? c.cr * .7 : 0; c.kx = c.kz = c.kh = c.stun = c.wait = c.lepas = c.geser = c.jatuh = c.rebah = 0; c.salip = null; c.jauh = 0; c.mauK = null; railPos(c);
 }
 const ramein = () => { for (const c of traffic) if (!c.cop && !c.off) { bebasin(c); railPlace(c, bus, 16); } };
-function railPos(c) { const P = c.J.P, n = c.J.n, u = clamp(c.t, 0, 1) * (n - 1), i = Math.min(n - 2, Math.floor(u)), f = u - i, a = i * 3, b = a + 3; c.rx = lerp(P[a], P[b], f); c.rz = lerp(P[a + 1], P[b + 1], f); c.rh = P[a + 2] + wrap(P[b + 2] - P[a + 2]) * f; const gs = (c.geser || 0) * 4.7; c.x = c.rx + (c.kx || 0) - Math.cos(c.rh) * gs; c.z = c.rz + (c.kz || 0) + Math.sin(c.rh) * gs; c.h = c.rh + (c.kh || 0); }
+function railPos(c) { const P = c.J.P, n = c.J.n, u = clamp(c.t, 0, 1) * (n - 1), i = Math.min(n - 2, Math.floor(u)), f = u - i, a = i * 3, b = a + 3; c.rx = lerp(P[a], P[b], f); c.rz = lerp(P[a + 1], P[b + 1], f); c.rh = P[a + 2] + wrap(P[b + 2] - P[a + 2]) * f; const gs = (c.geser || 0) * (JR.E[c.he >> 1].w < 6 ? 3.5 : 4.7); c.x = c.rx + (c.kx || 0) - Math.cos(c.rh) * gs; c.z = c.rz + (c.kz || 0) + Math.sin(c.rh) * gs; c.h = c.rh + (c.kh || 0); }
 function spawnTraffic(scene, mix) {
-  for (const k in SIMPANG) delete SIMPANG[k]; bus.nk = null; for (const c of traffic) trash(c.mesh); traffic.length = 0; let na = 0; for (const type of mix) { const ang = type === 'angkot' ? bikinSaingan(na++) : null, c = newCar({ type, ang, cop: type === 'polisi', moto: type === 'motor', cr: MAP.kind === 'kota' ? rnd(7, 10.5) : rnd(5.5, 8.5), mesh: ang ? makeAngkot(ang.cfg, pick(['otoy', 'udin', null]), -1) : makeCar(type, pick(['#8c1f22', '#d9dadb', '#6d757a', '#1d2126', '#2c4a3c', '#b9671e', '#aeb4b8', '#27457c', '#3b3f45'])) }); railPlace(c, { x: 999, z: 999 }); traffic.push(c); scene.add(c.mesh); }
+  for (const k in SIMPANG) delete SIMPANG[k]; bus.nk = null; for (const c of traffic) trash(c.mesh); traffic.length = 0; let na = 0; for (const type of mix) { const ang = type === 'angkot' ? bikinSaingan(na++) : null, c = newCar({ type, ang, cop: type === 'polisi', moto: type === 'motor', pelan: type === 'delman' || type === 'becak' ? 1 : 0, mw: type === 'bus' ? 5.8 : type === 'truk' || type === 'elf' ? 5 : 0, cr: type === 'delman' ? 2.7 : type === 'becak' ? 2.2 : MAP.kind === 'kota' ? rnd(7, 10.5) : rnd(5.5, 8.5), mesh: ang ? makeAngkot(ang.cfg, pick(['otoy', 'udin', null]), -1) : makeCar(type, pick(['#8c1f22', '#d9dadb', '#6d757a', '#1d2126', '#2c4a3c', '#b9671e', '#aeb4b8', '#27457c', '#3b3f45'])) }); railPlace(c, { x: 999, z: 999 }); traffic.push(c); scene.add(c.mesh); }
 }
 // simpang: yang jalurnya nggak bentrok boleh jalan bareng (lurus lawan lurus, sama-sama belok kiri)
 const SIMPANG = {};
@@ -65,14 +65,14 @@ function tickTraffic(dt, bus, others) {
       }
       if (lurus) {
         const nd = JR.ke(c.he), left = (1 - c.t) * c.len; if (left < 14 && lights.green(nd, c.he) < 2) want = Math.min(want, left < 1.5 ? 0 : left * .8);
-        if (c.nk && c.t * c.len > 4 && left > 12) bebasin(c); if (left < 11) { const k = 's' + nd; if (c.nk !== k) { if (c.mauK !== k + c.he) { c.mau = JR.acak(c.he); c.mauK = k + c.he; } if (!(left < 8 && lega(c.mau, c, all) && pesan(k, c, c.he, c.mau))) want = Math.min(want, left < 1.2 ? 0 : left * .8); } } else { const P = c.J.P, a = Math.min(c.J.n - 1, Math.floor(c.t * (c.J.n - 1)) + 4), b = Math.abs(wrap(P[a * 3 + 2] - c.rh)); if (b > .12) want = Math.min(want, Math.max(4.5, 9.5 - b * 6)); }
+        if (c.nk && c.t * c.len > 4 && left > 12) bebasin(c); if (left < 11) { const k = 's' + nd; if (c.nk !== k) { if (c.mauK !== k + c.he) { c.mau = JR.acak(c.he, 2, c.mw); c.mauK = k + c.he; } if (!(left < 8 && lega(c.mau, c, all) && pesan(k, c, c.he, c.mau))) want = Math.min(want, left < 1.2 ? 0 : left * .8); } } else { const P = c.J.P, a = Math.min(c.J.n - 1, Math.floor(c.t * (c.J.n - 1)) + 4), b = Math.abs(wrap(P[a * 3 + 2] - c.rh)); if (b > .12) want = Math.min(want, Math.max(4.5, 9.5 - b * 6)); }
         // kelamaan ketahan? nyalip lewat jalur kanan kalau kosong, bukan nembus
-        if (c.wait > 3.2 && halang && !halang.orangNyebrang && !c.salip && c.t < .72 && Math.abs(halang === bus ? bus.f : halang.sp || 0) < 1.2 && all.every(o => { if (o === c || o === halang || o.off) return true; const ex = o.x - c.x, ez = o.z - c.z, al = ex * sx + ez * sz, la = -(ex * sz - ez * sx); return al < -6 || al > 34 || la < 2 || la > 8; })) { c.salip = halang; c.wait = 0; }
+        c.sab = halang && halang.pelan ? (c.sab || 0) + dt : 0; if ((c.wait > 3.2 || c.sab > 1.6 && !c.pelan) && halang && !halang.orangNyebrang && !c.salip && !(JR.E[c.he >> 1].w > 8 && c.jl < 3) && c.t < .72 && (halang.pelan || Math.abs(halang === bus ? bus.f : halang.sp || 0) < 1.2) && all.every(o => { if (o === c || o === halang || o.off) return true; const ex = o.x - c.x, ez = o.z - c.z, al = ex * sx + ez * sz, la = -(ex * sz - ez * sx); return al < -6 || al > 34 || la < 2 || la > 8; })) { c.salip = halang; c.wait = 0; }
       }
     }
     if (c.salip) { const o = c.salip, al = (o.x - c.x) * sx + (o.z - c.z) * sz; if (al < -6.5 || !lurus || c.t > .86 || (c.salipT = (c.salipT || 0) + dt) > 9) { c.salip = null; c.salipT = 0; } }
     const tem = c.ang && !(c.lepas > 0) && saingan(c, dt); if (tem) want = 0; if (c.stun > 0) { c.stun -= dt; want = 0; } if (c.jatuh > 0) { c.jatuh -= dt; want = 0; }
-    c.wait = tem || c.lepas > 0 ? 0 : c.sp < .4 && c.stun <= 0 ? c.wait + dt : 0; if (c.wait > 13 && Math.hypot(c.x - cam.position.x, c.z - cam.position.z) > 55) { bebasin(c); railPlace(c, bus); continue; }
+    c.wait = tem || c.lepas > 0 ? 0 : c.sp < .4 && c.stun <= 0 ? c.wait + dt : 0; if (c.salip && c.wait > 5) { c.salip = null; c.salipT = 0; } if (c.wait > 13 && Math.hypot(c.x - cam.position.x, c.z - cam.position.z) > 55 || c.wait > 17 && !kelihatan(c.x, c.z, 5) || c.wait > 34 && !(bus.tol || Math.abs(bus.f) < .4 && Math.hypot(c.x - bus.x, c.z - bus.z) < 9 && halang === bus) || c.wait > 46 && !bus.tol) { bebasin(c); railPlace(c, bus); continue; }
     c.sp = c.lepas > 0 ? 0 : Math.max(0, c.sp + clamp(want - c.sp, -14 * dt, 4.5 * dt)); c.t += c.sp * dt / c.len;
     c.geser = lerp(c.geser || 0, c.salip ? 1 : 0, Math.min(1, dt * (c.sp > 1 ? 1.3 : .5))); if (Math.abs(c.geser) < .004) c.geser = 0;
     if (!(c.lepas > 0) && (c.kx || c.kz || c.kh)) { const hx = Math.sin(c.rh), hz = Math.cos(c.rh); if (lurus) { const al = c.kx * hx + c.kz * hz, nt = clamp(c.t + al / c.len, .001, .985), mv = (nt - c.t) * c.len; c.t = nt; c.kx -= hx * mv; c.kz -= hz * mv; } const q = Math.exp(-.42 * c.sp * dt); c.kx *= q; c.kz *= q; c.kh = (c.kh || 0) * Math.exp(-.8 * c.sp * dt); if (Math.abs(c.kx) + Math.abs(c.kz) + Math.abs(c.kh) < .01) c.kx = c.kz = c.kh = 0; }

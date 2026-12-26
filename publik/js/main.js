@@ -29,7 +29,7 @@ async function boot() {
 }
 // ganti peta: bongkar dunia lama, bangun yang baru
 function loadMap(id) { kejadian.r = kejadian.siap = null; buron.bersih(); bocor.batal(); cuaca.bersih();
-  bensin.batal();  if (world.root) trash(world.root); clearCops(); TIANG.clear(); while (waits.length) dropWait(0); pax.length = 0; nav = null; race = null; G.map = id; useMap(id); world.root = new T.Group(); buildWorld(world.root); scene.add(world.root); spawnTraffic(scene, MAP.mix); juragan.jalanin(); buildLife(world.root); nyebrang.bongkar(); nyebrang.siap(world.root); buildTantangan(world.root); tol.isi(world.root); hukum.km = null; hukum.L = []; bus.tol = null; bus.ty = 0; sprint = tugas = null; misi.pasang(); hukum.pasang(); cermin(scene); ui.baseMap();
+  bensin.batal(); pernik.bongkar(); if (world.root) trash(world.root); clearCops(); TIANG.clear(); while (waits.length) dropWait(0); pax.length = 0; nav = null; race = null; G.map = id; useMap(id); world.root = new T.Group(); buildWorld(world.root); scene.add(world.root); spawnTraffic(scene, MAP.mix); juragan.jalanin(); buildLife(world.root); nyebrang.bongkar(); nyebrang.siap(world.root); buildTantangan(world.root); tol.isi(world.root); hukum.km = null; hukum.L = []; bus.tol = null; bus.ty = 0; sprint = tugas = null; misi.pasang(); hukum.pasang(); cermin(scene); ui.baseMap();
 }
 function size() { const w = lebarL(), h = tinggiL(); if (rekam.on && ren.getPixelRatio() > 1) ren.setPixelRatio(1); ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 74 : 64; cam.updateProjectionMatrix(); }
 function newBus() { trash(busMesh); busMesh = makeAngkot(G.cfg, G.kenek === 'none' ? null : G.kenek, 1); hukum.tempel(busMesh); cermin(busMesh); scene.add(busMesh); }
@@ -193,7 +193,7 @@ function loop(t) {   // HP: 30 gambar per detik yang rata, biar adem
   if (window.STIK) return; requestAnimationFrame(loop); const ms = t - last; if (ponsel && !opsi.mulus && !lancar.uji && ms < 27.5 && ms >= 0) return; last = t; if (document.hidden) return; lancar.tik(ms); tesHP.tik(ms); frame(halusDt(ms / 1000 || .016));
 }
 function frame(dt) {
-  clock += dt; blinkT += dt; stik.tik(dt); mabar.tik(dt); raya.tik(); if ((frameN = (frameN + 1) % 12) === 0) cullInst(); if (panggung.aktif) return panggung.frame(dt); const live = !ui.isOpen && (mode === 'drive' || mode === 'race'); if (ui.garage) { ui.garageFrame(dt); return; } siapFrustum();
+  clock += dt; blinkT += dt; stik.tik(dt); mabar.tik(dt); raya.tik(); pernik.tik(cam.position.x, cam.position.z, dt); if ((frameN = (frameN + 1) % 12) === 0) cullInst(); if (panggung.aktif) return panggung.frame(dt); const live = !ui.isOpen && (mode === 'drive' || mode === 'race'); if (ui.garage) { ui.garageFrame(dt); return; } siapFrustum();
   if (cine) { for (const s of sellers) act(s.m, 'ajak', dt, { d: 5 }); misi.ngobrol(dt); }
   if (mode === 'title') judul.tick(dt);
   if (live || mode === 'title') {

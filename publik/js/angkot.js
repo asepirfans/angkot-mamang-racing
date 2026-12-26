@@ -31,7 +31,8 @@ function textTex(w, h, draw, utuh) {   // di HP tulisan digambar lebih kecil: la
   const c = document.createElement('canvas'), k = !utuh && matchMedia('(pointer:coarse)').matches && (h <= 200 || w > 700) ? .6 : 1; c.width = Math.round(w * k); c.height = Math.round(h * k); const x = c.getContext('2d'); if (k !== 1) x.scale(c.width / w, c.height / h); draw(x, w, h);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-function fitText(x, s, cx, cy, maxW, size, font) { do { x.font = `${size}px ${font}`; } while (x.measureText(s).width > maxW && --size > 8); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, cx, cy); }
+function fitText(x, s, cx, cy, maxW, size, font) { x.font = `${size}px ${font}`; for (let i = 0; i < 4; i++) { const w = x.measureText(s).width; if (w <= maxW || size <= 8) break; size = Math.max(8, Math.min(size - 1, Math.floor(size * maxW / w))); x.font = `${size}px ${font}`; }   // langsung dihitung, nggak nyoba satu-satu: tiap ukuran huruf makan memori
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, cx, cy); }
 const SIGNFONT = '"Racing Sans One", "Arial Black", sans-serif';
 
 // ---- Livery (gambar di badan samping), 1000x200 ----
@@ -102,11 +103,11 @@ function drawLivery(x, c, flip) {
     const cx = i * 130 + (r % 2) * 65 + 40, cy = 30 + r * 52; for (let q = 0; q < 4; q++) { x.fillStyle = q % 2 ? c.body : shade(f, q * .2); const R = 54 - q * 13; x.beginPath(); x.arc(cx, cy, R, Math.PI, 0); x.arc(cx + R * .55, cy, R * .45, 0, Math.PI); x.arc(cx - R * .55, cy, R * .45, 0, Math.PI); x.fill(); }
   }
   if (c.pat === 'senja') { const g = x.createLinearGradient(0, 0, LW, 0); g.addColorStop(0, f); g.addColorStop(.75, c.body); x.fillStyle = g; x.fillRect(0, 0, LW, LH); x.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 5; i++) x.fillRect(0, 40 + i * 30, 560 - i * 90, 6); }
-  poletDraw(x, c);
+  if (c.pat === 'trayek' && c.tr) catTrayek(x, c); poletDraw(x, c);
   x.lineCap = x.lineJoin = 'round';
   for (const s of c.strokes) { x.strokeStyle = s.c; x.lineWidth = s.w; x.beginPath(); x.moveTo(s.p[0], s.p[1]); if (s.p.length < 4) x.lineTo(s.p[0] + .1, s.p[1]); for (let i = 2; i < s.p.length; i += 2) x.lineTo(s.p[i], s.p[i + 1]); x.stroke(); }
   x.restore();
-  for (const s of c.stickers) { x.save(); x.translate(flip ? LW - s.x : s.x, s.y); x.rotate((flip ? -1 : 1) * (s.r || 0)); drawSticker(x, s); x.restore(); }
+  if (c.pat === 'trayek' && c.tr) catTrayek(x, c, flip ? 1 : 0); for (const s of c.stickers) { x.save(); x.translate(flip ? LW - s.x : s.x, s.y); x.rotate((flip ? -1 : 1) * (s.r || 0)); drawSticker(x, s); x.restore(); }
 }
 
 const GLOW = textTex(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 6, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });

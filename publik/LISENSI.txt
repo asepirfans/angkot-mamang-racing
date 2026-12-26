@@ -30,14 +30,16 @@ SOFTWARE.
 
 3. three.js r160, hak cipta 2010-2023 three.js authors, lisensi MIT (teks lisensi sama seperti di atas)
 
-4. Kendaraan, rumah, warung, gerobak, dan aksesori karakter: model buatan sendiri di Blender 5.3 (skrip di folder sumber-blender).
+4. Kendaraan, rumah, warung, gerobak, dan aksesori karakter: model buatan sendiri di Blender 5.3 (skrip di folder sumber-blender),
+   termasuk Elf, bus, truk, delman, dan becak (jalanan.py.txt).
    Alur kerja modeling mengikuti panduan blender-skills oleh arjun988, lisensi MIT: https://github.com/arjun988/blender-skills
 
 5. Logo Angkot Mamang Racing: gambar buatan sendiri. Bentuk dasar huruf dari Bowlby One, Vernon Adams, SIL Open Font License 1.1: https://openfontlicense.org
 
 6. Peta kota (garis dan nama jalan, sungai, rel, letak tempat): (c) kontributor OpenStreetMap, Open Database License (ODbL) 1.0,
    https://www.openstreetmap.org/copyright, diambil lewat Overture Maps Foundation (rilis 2026-12-16). Sudah diolah: jalan kembar disatukan,
-   gang kecil dibuang, simpang dirapikan. Data hasil olahannya ada di js/peta_asli.js, boleh dipakai lagi dengan lisensi ODbL yang sama.
+   gang kecil dibuang, simpang dirapikan. Di luar pusat kota, jarak antar jalannya dirapetin.
+   Data hasil olahannya ada di js/peta_asli.js dan assets/raya.json (termasuk nama toko), boleh dipakai lagi dengan lisensi ODbL yang sama.
 
 7. Bentuk gunung: Terrain Tiles di AWS Open Data (Mapzen/Tilezen), termasuk data SRTM (NASA/USGS) dan ETOPO1 (NOAA).
    https://github.com/tilezen/joerd/blob/master/docs/attribution.md
