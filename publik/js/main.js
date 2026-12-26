@@ -65,7 +65,7 @@ function tickWaits(dt) {
   }
 }
 function board(w) {
-  const d = Math.hypot(w.dest.x - w.hx, w.dest.z - w.hz); pax.push({ lyn: w.lid, naik: { x: w.x, z: w.z, ps: sendi.salin(w.m) }, t: w.t, dest: w.dest, fare: Math.round((6000 + d * 36) * malam.tarif() * kalender.tarif() / 500) * 500, mood: 100, nag: rnd(8, 40) }); if (w.borong) Object.assign(pax[pax.length - 1], { borong: 1, fare: 0 }); snd.tone(520, .08, 'sine', .12);
+  const d = Math.hypot(w.dest.x - w.hx, w.dest.z - w.hz); pax.push({ lyn: w.lid, naik: { x: w.x, z: w.z, ps: sendi.salin(w.m) }, t: w.t, dest: w.dest, fare: Math.round((6000 + d * 36) * malam.tarif() * kalender.tarif() / 500) * 500, mood: 100, nag: rnd(8, 40) }); if (w.borong) Object.assign(pax[pax.length - 1], { borong: 1, fare: 0, asal: { x: w.hx, z: w.hz } }); snd.tone(520, .08, 'sine', .12);
   if (layani.naik(w) || layani.on) { } else if (pax.length === seats()) say('kenek', kocok(KENEK_SAY.full)); if (G.step === 0) { G.step = 1; } saveT = 9; ui.pax();
 }
 function tickPax(dt) {
