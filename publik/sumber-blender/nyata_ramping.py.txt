@@ -1,0 +1,30 @@
+"""Blender: jaring padat dirampingin jadi dua tingkat, tiap muka dipetakan ke lembar tampaknya."""
+import sys,json,base64,numpy as np,os; from kit import *
+nm,out=sys.argv[1],sys.argv[2]; Q=np.load(nm+'_hi.npz'); I=json.load(open(nm+'_info.json')); px=I['px']
+def b(x): return base64.b64encode(x.tobytes()).decode()
+def uv(k,P):
+    a0,b1,pm,w,h=I['S'][k]; ox,oy=I['O'][k]; A,B_={'samping':(P[:,0],P[:,1]),'kiri':(P[:,0],P[:,1]),'depan':(P[:,2],P[:,1]),'belakang':(P[:,2],P[:,1]),'atas':(P[:,0],P[:,2])}[k]; return np.stack([(ox+np.clip((A-a0)*pm,.6,w-.6))/px,1-(oy+np.clip((b1-B_)*pm,.6,h-.6))/px],1)
+def tingkat(n):
+    reset(); me=bpy.data.meshes.new('b'); me.from_pydata([B(*p) for p in Q['v'].tolist()],[],Q['f'].tolist()); o=bpy.data.objects.new('b',me); bpy.context.scene.collection.objects.link(o); q=o.modifiers.new('d','DECIMATE'); q.ratio=n/len(Q['f']); q.use_symmetry=True; q.symmetry_axis='Y'; bake(o); me=o.data; me.calc_loop_triangles(); V=np.array([v.co[:] for v in me.vertices]); V=np.stack([V[:,0],V[:,2],-V[:,1]],1); F=np.array([t.vertices[:] for t in me.loop_triangles]); N=np.array([t.normal[:] for t in me.loop_triangles]); N=np.stack([N[:,0],N[:,2],-N[:,1]],1); c=V[F].mean(1); vn=np.zeros_like(V); a=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); [np.add.at(vn,F[:,i],a) for i in range(3)]; vn/=np.linalg.norm(vn,axis=1,keepdims=True)+1e-9
+    k=np.where(np.abs(N[:,2])>=np.maximum(np.abs(N[:,0]),np.abs(N[:,1])*.82),0,np.where(np.abs(N[:,0])*1.0>np.abs(N[:,1])*.8,np.where(N[:,0]>0,1,2),3)); hit=(k==3)&(N[:,1]<0)
+    for cx,r,zl in I.get('roda',[]): hit|=(np.hypot(c[:,0]-cx,c[:,1]-I['ry'])<r)&(np.abs(c[:,2])<zl)&(np.abs(N[:,2])<.6)
+    P,U,Nn,S,T_=[],[],[],[],[]; z=0
+    for name,mk in [('samping',(k==0)&((N[:,2]>0)|(not I['kiri'])) if I['kiri'] else (k==0)),('kiri',(k==0)&(N[:,2]<0)&I['kiri']),('depan',k==1),('belakang',k==2),('atas',k==3),('hitam',hit)]:
+        if name!='hitam': mk=mk&~hit
+        if name=='samping' and not I['kiri']: grup=[(mk&(N[:,2]>0),1),(mk&(N[:,2]<=0),-1)]
+        else: grup=[(mk,1)]
+        for g,sg in grup:
+            if not g.any(): continue
+            f=F[g]; u,inv=np.unique(f,return_inverse=True); p=V[u]; P.append(p); Nn.append(vn[u]); U.append(uv(name,p) if name!='hitam' else np.tile(I['hitam'],(len(p),1))); S.append(np.full(len(p),sg)); T_.append(inv.reshape(-1,3)+z); z+=len(p)
+    return [np.vstack(P),np.vstack(U),np.vstack(Nn),np.hstack(S),np.vstack(T_)]
+def tempelan(D,L):
+    for t in L:
+        reset(); o=eval(t['bikin'],globals()); bevel(o,t['bev'],2,30) if t.get('bev') else None; me=o.data; me.calc_loop_triangles(); V=np.array([v.co[:] for v in me.vertices]); V=np.stack([V[:,0],V[:,2],-V[:,1]],1); cn=np.array([c.vector[:] for c in me.corner_normals]); lv=np.array([l.vertex_index for l in me.loops])
+        me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); me.set_sharp_from_angle(angle=.7); cn=np.array([c.vector[:] for c in me.corner_normals]); cn=np.stack([cn[:,0],cn[:,2],-cn[:,1]],1); tri=np.array([x.loops[:] for x in me.loop_triangles]); p=V[lv]
+        for sg in ([1,-1] if t.get('cermin') else [1]):
+            q=p*np.array([1,1,sg]); n=cn*np.array([1,1,sg]); z=len(D[0]); D[0]=np.vstack([D[0],q]); D[1]=np.vstack([D[1],np.tile(t['uv'],(len(q),1))]); D[2]=np.vstack([D[2],n]); D[3]=np.hstack([D[3],np.full(len(q),1)]); D[4]=np.vstack([D[4],(tri if sg>0 else tri[:,::-1])+z])
+    return D
+o={}
+for l in('hi','lo'):
+    D=tempelan(tingkat(I[l]),[t for t in I['tambah'] if l=='hi' or not t.get('hi')]); P,U,N,S,T_=D; s=float(abs(P).max()); o[l]=dict(s=round(s,6),p=b(np.round(P/s*32767).astype('<i2')),u=b(np.round(np.clip(U,0,1)*65535).astype('<u2')),n=b(np.round(N*127).astype('i1')),k=b(S.astype('i1')),i=b(T_.reshape(-1).astype('<u2'))); print(nm,l,len(P),'titik',len(T_),'segitiga'); assert len(P)<65536
+json.dump(o,open(out,'w'),separators=(',',':')); print(os.path.getsize(out)//1024,'KB')

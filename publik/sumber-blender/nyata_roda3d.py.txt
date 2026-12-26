@@ -1,0 +1,38 @@
+"""Velg dan ban detail di Blender, difoto tegak lurus lalu dipasang di roda ringan."""
+from lampu3d import *; import numpy as np
+LK.update(karet=((.022,.022,.023),.75,0),huruf=((.05,.05,.052),.6,0),velg=((.62,.63,.65),.28,.85),velgk=((.42,.43,.44),.42,.7),cakram=((.35,.34,.33),.35,.9),baja=((.13,.13,.14),.5,.5),debu=((.10,.085,.07),.95,0),mur=((.7,.71,.72),.2,1),kalip=((.18,.17,.16),.5,.4))
+def tor(r,t,m,x=0,sx=1): o=lathe([(r+t*math.cos(a),sx*t*math.sin(a)) for a in np.linspace(0,2*math.pi,22,endpoint=False)],m,96,'x',(x,0,0),closed=True); smooth(o,60); return o
+def put(o,a): return xf(o,rot=(a,0,0))
+def ban(rv):
+    P=[(rv,.02),(rv+.02,.05),(.80 if rv<.78 else rv+.05,.10),(.90,.105),(.955,.085),(.985,.03),(1.0,-.05),(1.0,-.3),(rv,-.3)]; o=lathe(P,'karet',160,'x'); smooth(o,50)
+    for r in (rv+.045,rv+.06,.93): tor(r,.0035,'karet',.10)
+    for i in range(72): put(rbox(.03,.055,.018,.003,'karet',1,(.045,.965,0),(0,0,.35)),i*2*math.pi/72)
+    if rv<.72:
+        for s,t in((0,'HUDAN  RADIAL'),(math.pi,'175/70 R13')):
+            for i,ch in enumerate(t):
+                if ch==' ': continue
+                c=bpy.data.curves.new('t','FONT'); c.body=ch; c.size=.085; c.extrude=.003; c.align_x='CENTER'; q=bpy.data.objects.new('t',c); bpy.context.scene.collection.objects.link(q); c.materials.append(mat('huruf')); a=s+(i-len(t)/2)*.115; q.matrix_world=Matrix.Rotation(-a,4,'X')@Matrix.Translation(Vector(B(.106,.80,0)))@Matrix.Rotation(math.pi/2,4,'Z')@Matrix.Rotation(math.pi/2,4,'X')
+def pelek(rv,m,dalam=.12): o=lathe([(rv+.012,.03),(rv+.008,.055),(rv-.012,.055),(rv-.02,.03),(rv-.035,-.02),(rv-.05,-dalam),(rv-.09,-dalam-.05),(.2,-dalam-.05)],m,128,'x'); smooth(o,40)
+def jari(n,rv,w0,w1,m,x=-.02,lekuk=.03,ganda=0):
+    for i in range(n):
+        for g in ((-1,1) if ganda else (0,)):
+            v=[];K=14
+            for k in range(K+1): t=k/K; r=.10+(rv-.03-.10)*t; w=w0+(w1-w0)*t; o_=g*(.012+.075*t); xx=x+.045-lekuk*math.sin(t*math.pi)-.02*t; v+=[(xx-.03,r,o_-w),(xx,r,o_-w*.72),(xx+.006,r,o_),(xx,r,o_+w*.72),(xx-.03,r,o_+w)]
+            o=obj(v,[(k*5+j,k*5+j+1,k*5+5+j+1,k*5+5+j) for k in range(K) for j in range(4)],m); smooth(o,40); put(o,i*2*math.pi/n)
+def cakram(r=.42): lathe([(.0,-.10),(r,-.10),(r,-.12)],'cakram',96,'x'); [tor(q,.002,'baja',-.098) for q in np.linspace(.2,r-.02,9)]; put(rbox(.06,.16,.26,.03,'kalip',3,(-.085,.33,0)),1.9)
+def baut(n,r,x=.02,s=.018): [put(cyl(s,.03,'mur',6,axis='x',loc=(x,r,0),bev=.004),i*2*math.pi/n+.3) for i in range(n)]
+if __name__=='__main__':
+    j,out=sys.argv[1],sys.argv[2]; reset()
+    if j=='alloy': ban(.68); pelek(.68,'velg'); cakram(); jari(5,.68,.075,.048,'velg',ganda=1); lathe([(0,.052),(.06,.05),(.085,.035),(.12,.02),(.12,-.03)],'velg',64,'x'); lathe([(0,.058),(.045,.056),(.05,.05)],'hitam',48,'x'); baut(4,.085,.03,.012)
+    if j=='sport': ban(.72); pelek(.72,'velgk'); cakram(.48); jari(8,.72,.062,.046,'velgk',lekuk=.05); lathe([(0,.052),(.06,.05),(.085,.03),(.10,.0)],'velgk',64,'x'); lathe([(0,.058),(.042,.056),(.05,.05)],'hitam',48,'x'); baut(4,.075,.035,.011)
+    if j=='kaleng':
+        ban(.64); pelek(.64,'velgk',.06); o=lathe([(.0,.03),(.10,.03),(.13,.005),(.20,-.005),(.26,.03),(.34,.045),(.42,.03),(.50,-.03),(.60,-.045)],'velgk',128,'x'); smooth(o,60)
+        for i in range(12): boolean(o,put(rbox(.3,.075,.045,.02,'baja',4,(.0,.465,0)),i*2*math.pi/12))
+        lathe([(0,-.2),(.62,-.2)],'dof',64,'x'); lathe([(0,.075),(.05,.073),(.085,.055),(.095,.02)],'krom',64,'x'); baut(4,.17,.02,.022)
+    if j=='truk':
+        ban(.60); pelek(.60,'velgk',.02); o=lathe([(.24,.10),(.26,.02),(.34,-.03),(.46,-.05),(.56,-.05)],'velgk',128,'x'); smooth(o,50)
+        for i in range(8): boolean(o,put(cyl(.055,.3,'baja',24,axis='x',loc=(0,.42,0)),i*2*math.pi/8))
+        lathe([(0,-.2),(.58,-.2)],'dof',64,'x'); lathe([(0,.17),(.09,.165),(.13,.14),(.14,.06),(.25,.05),(.25,-.03)],'velgk',64,'x'); baut(8,.205,.065,.022); tor(.13,.008,'krom',.14)
+    if j=='motor':
+        ban(.80); lathe([(.81,.03),(.80,.06),(.76,.055),(.73,.02),(.73,-.05)],'velgk',128,'x'); jari(6,.76,.052,.036,'velgk',lekuk=.0); cakram(.36); lathe([(0,.07),(.06,.068),(.11,.05),(.12,-.05)],'velgk',64,'x'); baut(4,.17,.0,.012); lathe([(0,.08),(.03,.078),(.035,.05)],'mur',32,'x')
+    foto(out,2.0,2.0,320,samples=40,terang=2.1)

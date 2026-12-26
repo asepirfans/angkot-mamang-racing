@@ -3,19 +3,19 @@ def bodi(H, y0, y1, split, side_win, side_door, front, rear, arch, grooves, lamp
     """bodi pelat berongga: potong kaca, pintu, spakbor, lampu; lalu garis panel dan bevel"""
     b = H.solid(y0, y1, 0, rise=rise, split=split); inn = H.solid(y0 + wall, y1, -wall, rise=rise - .01, step=.09, mats=('plafon', 'plafon')); boolean(b, inn); cutters = []; seals = []; gl = []
     glass = H.solid(y0, y1, -.012, rise=rise, step=.06, mats=('kaca', 'kaca')); g2 = H.solid(y0, y1, -.017, rise=rise, step=.06, mats=('kaca', 'kaca')); boolean(glass, g2)
-    def cut3(P3, d, seal=True, isglass=True, r=.011):
+    def cut3(P3, d, seal=True, isglass=True, r=.0085):
         c = prism(P3, d); boolean(b, c, keep=True)
         if isglass: g = glass.copy(); g.data = glass.data.copy(); bpy.context.scene.collection.objects.link(g); boolean(g, c, 'INTERSECT', keep=True); gl.append(g)
         kill(c)
         if seal: seals.append(tube(P3, r, 'karet', 6, closed=True))
     for sg, P in side_win: P = dens(P, .06); cut3([(x, y, H.side(x, y, sg, .001)) for x, y in P], (0, 0, .12))
-    for sg, P in side_door: P = dens(P, .06); cut3([(x, y, H.side(x, y, sg, .001)) for x, y in P], (0, 0, .12), isglass=False, r=.013)
+    for sg, P in side_door: P = dens(P, .06); cut3([(x, y, H.side(x, y, sg, .001)) for x, y in P], (0, 0, .12), isglass=False, r=.010)
     for sg, P, d in front + rear: P = dens(P, .06); cut3([(H.front(z, y, sg, .001), y, z) for z, y in P], d)
     for x, r in arch:
         for s in (1, -1): c = cyl(r, .62, 'tepi', 40, axis='z', loc=(x, .34, s * .74)); boolean(b, c)
     for c in lamps: boolean(b, c)
-    for P3 in grooves: c = tube(P3, .0052, 'tepi', 6, closed=True); boolean(b, c)
-    bevel(b, .0035, 2, 40); smooth(b, 32); return b, gl, seals
+    for P3 in grooves: c = tube(P3, .0034, 'tepi', 6, closed=True); boolean(b, c)
+    bevel(b, .0026, 2, 40); smooth(b, 32); return b, gl, seals
 if __name__ == '__main__':
     t0 = time.time(); reset(); lap = lambda s: print(f'{time.time() - t0:5.1f}s {s}', flush=True)
     H = Hull([[.26, -1.97, 1.99, .775], [.31, -2.0, 2.03, .8], [.44, -2.03, 2.07, .822], [.585, -2.04, 2.085, .834], [.6, -2.04, 2.085, .828], [.76, -2.042, 2.08, .834], [.9, -2.04, 2.055, .834], [.915, -2.04, 2.05, .826], [.98, -2.035, 2.0, .824], [1.03, -2.03, 1.93, .82], [1.075, -2.027, 1.8, .816], [1.11, -2.022, 1.64, .812], [1.15, -2.017, 1.565, .807], [1.45, -1.985, 1.36, .775], [1.78, -1.945, 1.13, .733], [1.86, -1.93, 1.06, .718], [1.885, -1.925, 1.035, .712]], 5, 8.5)
@@ -47,7 +47,7 @@ if __name__ == '__main__':
             for j in range(7):
                 for i in range(n + 1): z = z0 + (z1 - z0) * i / n; y = y0 + (y1 - y0) * j / 6; v.append((H.front(z, y, 1, o) + (rib if i % 2 else 0), y, z))
             return obj(v, [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(6) for i in range(n)], m)
-        add(lens(s * .455, s * .672, .652, .878, 'lensa', -.006, 14)); add(lens(s * .688, s * .782, .652, .878, 'amber', -.007, 10, -.0035)); add(tube([(H.front(s * .68, y, 1, -.003), y, s * .68) for y in np.linspace(.65, .88, 6)], .007, 'karet', 6)); add(tube(F(rrect(*(sorted((s * .45, s * .787))), .648, .882, .02), 1), .008, 'krom', 6, closed=True))
+        add(lens(s * .455, s * .672, .652, .878, 'lensa', -.006, 14)); add(lens(s * .688, s * .782, .652, .878, 'amber', -.007, 10, -.0035)); add(tube([(H.front(s * .68, y, 1, -.003), y, s * .68) for y in np.linspace(.65, .88, 6)], .005, 'karet', 6)); add(tube(F(rrect(*(sorted((s * .45, s * .787))), .648, .882, .02), 1), .0055, 'krom', 6, closed=True))
         # reflektor sekeliling
         for y in np.linspace(.67, .86, 6): add(rbox(.05, .004, .2, 0, 'krom', 1, (1.965, float(y), s * .575)))
         # lampu belakang 3 ruas
@@ -56,7 +56,7 @@ if __name__ == '__main__':
             for j in range(9):
                 for i in range(n + 1): z = s * (.662 + .078 * i / n); y = y0 + (y1 - y0) * j / 8; v.append((H.front(z, y, -1, .002) - (.0028 if j % 2 else 0), y, z))
             add(obj(v, [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(8) for i in range(n)], m))
-        add(tube([(H.front(z, y, -1, .001), y, z) for z, y in dens(rrect(*sorted((s * .655, s * .747)), .612, 1.068, .02), .04)], .008, 'karet', 6, closed=True))
+        add(tube([(H.front(z, y, -1, .001), y, z) for z, y in dens(rrect(*sorted((s * .658, s * .744)), .615, 1.065, .02), .04)], .006, 'karet', 6, closed=True))
     # gril
     add(rbox(.02, .19, .84, .004, 'karet', 1, (1.97, .765, 0)))
     for i in range(5): add(rbox(.05, .012, .84, .004, 'plastik', 2, (2.045, .69 + i * .037, 0), (0, 0, -.25)))

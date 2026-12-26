@@ -1,0 +1,30 @@
+"""Render detail lampu dan kisi di Blender (tegak lurus dari depan), hasilnya ditempel ke tekstur."""
+import os,sys; from kit import *
+LK=dict(putih=((.9,.9,.9),.25,0),krom=((.92,.93,.94),.06,1),kromr=((.85,.86,.87),.22,1),hitam=((.012,.012,.013),.35,0),dof=((.02,.02,.021),.7,0),bohlam=((1,.96,.85),.2,0),amber=((.85,.26,.015),.12,0),merah=((.42,.006,.01),.1,0),merahg=((.62,.012,.015),.12,0),bening=((.9,.92,.95),.05,0),abu=((.25,.26,.27),.4,0),rumah=((.32,.33,.34),.3,.6))
+def ulir(fn,x0,x1,y0,y1,m,nx,ny):
+    v=[(fn(x0+(x1-x0)*i/nx,y0+(y1-y0)*j/ny),y0+(y1-y0)*j/ny,x0+(x1-x0)*i/nx) for j in range(ny+1) for i in range(nx+1)]; o=obj(v,[(j*(nx+1)+i,j*(nx+1)+i+1,(j+1)*(nx+1)+i+1,(j+1)*(nx+1)+i) for j in range(ny) for i in range(nx)],m); o.data.polygons.foreach_set('use_smooth',[True]*len(o.data.polygons)); return o
+def foto(path,w,h,px,samples=48,terang=1.9):
+    sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=samples; sc.cycles.use_denoising=False; sc.render.resolution_x=int(w*px); sc.render.resolution_y=int(h*px); sc.view_settings.view_transform='Standard'; sc.render.film_transparent=True; sc.render.image_settings.color_mode='RGBA'
+    for n,m in MATS.items():
+        c,r,mt=LK[n]; m.use_nodes=True; b=m.node_tree.nodes.get('Principled BSDF'); b.inputs['Base Color'].default_value=(*c,1); b.inputs['Roughness'].default_value=r; b.inputs['Metallic'].default_value=mt
+        if n in('merah','merahg','amber'): b.inputs['Coat Weight'].default_value=1
+    w_=bpy.data.worlds.new('w'); sc.world=w_; w_.use_nodes=True; nt=w_.node_tree; bg=nt.nodes.get('Background'); gr=nt.nodes.new('ShaderNodeTexGradient'); mp=nt.nodes.new('ShaderNodeMapping'); tc=nt.nodes.new('ShaderNodeTexCoord'); cr=nt.nodes.new('ShaderNodeValToRGB'); mp.inputs['Rotation'].default_value=(0,-math.pi/2,0); nt.links.new(tc.outputs['Generated'],mp.inputs['Vector']); nt.links.new(mp.outputs['Vector'],gr.inputs['Vector']); nt.links.new(gr.outputs['Color'],cr.inputs['Fac'])
+    e=cr.color_ramp.elements; e[0].position=.0; e[0].color=(.06,.06,.065,1); e[1].position=1; e[1].color=(1.3,1.35,1.4,1); q=e.new(.48); q.color=(.16,.16,.17,1); q=e.new(.56); q.color=(1.0,1.0,1.0,1); nt.links.new(cr.outputs['Color'],bg.inputs[0]); bg.inputs[1].default_value=terang
+    cd=bpy.data.cameras.new('c'); cd.type='ORTHO'; cd.ortho_scale=max(w,h); co=bpy.data.objects.new('c',cd); sc.collection.objects.link(co); co.location=Vector(B(3,0,0)); co.rotation_euler=(Vector(B(0,0,0))-Vector(B(3,0,0))).to_track_quat('-Z','Y').to_euler(); sc.camera=co; sc.render.filepath=path; bpy.ops.render.render(write_still=True)
+def mangkok(cy,cz,r,dalam=.06,m='krom',bh=True):
+    L=[lathe([(.012,0),(r*.35,.006),(r*.7,dalam*.42),(r*.92,dalam*.85),(r,dalam),(r*1.05,dalam)],m,48,'x',(-dalam,cy,cz))]; [smooth(o,60) for o in L]
+    if bh: L+=[lathe([(0,.045),(.010,.043),(.013,.03),(.013,.0)],'bohlam',20,'x',(-dalam,cy,cz)),lathe([(0,.052),(.017,.05),(.019,.036),(.017,.034)],'kromr',20,'x',(-dalam,cy,cz))]
+    return L
+if __name__=='__main__':
+    jenis,out=sys.argv[1],sys.argv[2]; reset(); D={}
+    if jenis=='depan_mpv':     # rumah lampu 0.46 x 0.22, dua mangkok + sein
+        rbox(.012,.4,.7,0,'rumah',1,(-.075,0,0)); [rbox(.05,.004,.7,0,'kromr',1,(-.05,-.1+i*.022,0)) for i in range(11)]; mangkok(.005,-.055,.075); mangkok(.0,.085,.058); [o for o in[lathe([(.078,.0),(.088,.012),(.082,.018)],'hitam',48,'x',(-.004,.005,-.055)),lathe([(.061,.0),(.07,.012),(.065,.018)],'hitam',48,'x',(-.004,0,.085))]]; rbox(.03,.2,.07,.01,'amber',3,(-.03,0,.2)); [rbox(.04,.2,.003,0,'kromr',1,(-.012,0,.168+i*.011)) for i in range(7)]; foto(out,.50,.26,2400)
+    if jenis=='depan_kotak':   # lampu persegi gaya mobil niaga: reflektor berusuk
+        ulir(lambda z,y:-.05+1.9*((z+.03)**2+y**2)-.0022*abs(math.sin(z*210)),-.17,.10,-.1,.1,'krom',240,30); lathe([(0,.03),(.016,.028),(.02,.01)],'bohlam',24,'x',(-.05,0,-.03)); lathe([(0,.036),(.024,.034),(.026,.02)],'kromr',24,'x',(-.05,0,-.03)); rbox(.06,.24,.012,.003,'hitam',2,(-.01,0,.108)); ulir(lambda z,y:-.02-.004*abs(math.sin(z*330)),.115,.17,-.1,.1,'amber',120,8); foto(out,.36,.22,2600)
+    if jenis=='bundar': mangkok(0,0,.088,.055); lathe([(.09,0),(.104,.014),(.1,.024),(.09,.022)],'krom',56,'x',(-.012,0,0)); foto(out,.24,.24,2400)
+    if jenis=='belakang_mpv':  # lampu belakang tegak: merah, sein, mundur
+        ulir(lambda z,y:-.03-.0028*abs(math.sin(y*260))-.0018*abs(math.sin(z*260)),-.1,.1,.03,.24,'merahg',90,110); ulir(lambda z,y:-.03-.003*abs(math.sin(z*280)),-.1,.1,-.07,.022,'amber',100,30); ulir(lambda z,y:-.03-.003*abs(math.sin(z*280)),-.1,.1,-.15,-.078,'kromr',100,30); ulir(lambda z,y:-.03-.0025*abs(math.sin(y*260)),-.1,.1,-.24,-.158,'merah',60,40); [rbox(.03,.006,.2,.001,'hitam',1,(-.02,y,0)) for y in(.026,-.074,-.154)]; lathe([(0,.012),(.03,.008),(.045,-.004)],'merah',36,'x',(-.02,.14,0)); foto(out,.20,.48,2000)
+    if jenis=='kisi':          # gril bilah mendatar krom di dasar hitam
+        rbox(.01,.3,1.2,0,'dof',1,(-.07,0,0)); [rbox(.05,.012,1.2,.004,'kromr',3,(-.03,-.075+i*.03,0),(0,0,-.3)) for i in range(6)]; [rbox(.02,.3,.006,.001,'hitam',1,(-.045,0,-.5+i*.1)) for i in range(11)]; foto(out,.9,.19,1600)
+    if jenis=='jaring':        # lubang angin bawah: jaring hitam
+        rbox(.01,.3,1.4,0,'dof',1,(-.07,0,0)); [rbox(.012,.3,.004,.001,'abu',1,(-.03,0,-.6+i*.022)) for i in range(56)]; [rbox(.02,.006,1.4,.001,'hitam',1,(-.025,-.12+i*.024,0)) for i in range(11)]; foto(out,1.1,.2,1400)

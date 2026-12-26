@@ -5,13 +5,13 @@ const punyaku = c => c.saya || (G && c === G.cfg);
 const _pa = new T.Vector3(), _pb = new T.Vector3(), _pm = new T.Matrix4();
 function lekuk(dx, dy, dz, r, h, s) { const q = 1 - (dx * dx + dy * dy * .8 + dz * dz) / (r * r); if (q <= 0) return 0; const e = Math.sqrt(1 - q); return h * (q * q * (1 + .36 * Math.sin(dx * 17 + s) * Math.sin(dy * 21 + s * 2.3) + .2 * Math.sin(dz * 27 + dy * 13 + s)) + .12 * q * Math.sin(e * 9 + s)); }
 function penyokMesh(o, x, y, z, ax, ay, az, r, h) {
-  let g = o.geometry; if (!o.userData.pny) { const n = g.clone(); n.userData = {}; const N0 = g.attributes.normal, f = new Float32Array(N0.count * 3); for (let i = 0; i < N0.count; i++) { f[i * 3] = N0.getX(i); f[i * 3 + 1] = N0.getY(i); f[i * 3 + 2] = N0.getZ(i); } n.setAttribute('normal', new T.BufferAttribute(f, 3)); if (!g.userData.keep) g.dispose(); o.geometry = g = n; o.userData.pny = 1; }
+  let g = o.geometry; if (!o.userData.pny) { const n = g.clone(); n.userData = {}; const N0 = g.attributes.normal, f = new Float32Array(N0.count * 3); for (let i = 0; i < N0.count; i++) { f[i * 3] = N0.getX(i); f[i * 3 + 1] = N0.getY(i); f[i * 3 + 2] = N0.getZ(i); } n.setAttribute('normal', new T.BufferAttribute(f, 3)); if (n.attributes.sisi) { o.userData.n0 = f.slice(); n.setAttribute('pn', new T.BufferAttribute(new Float32Array(f.length), 3)); } if (!g.userData.keep) g.dispose(); o.geometry = g = n; o.userData.pny = 1; }
   const P = g.attributes.position, Q = g.attributes.normal, p = P.array, n = Q.array, s = (x * 7.3 + z * 3.1 + y) % 6, E = .012; let kena = 0;
   for (let i = 0; i < p.length; i += 3) {
     let dx = p[i] - x, dy = p[i + 1] - y, dz = p[i + 2] - z; const sj = dx * ax + dy * ay + dz * az, fa = 1 - smooth(.32, .6, Math.abs(sj)); if (fa <= 0) continue; dx -= ax * sj * .8; dy -= ay * sj * .8; dz -= az * sj * .8; if (dx > r || dx < -r || dz > r || dz < -r || dy > r * 1.12 || dy < -r * 1.12) continue; const hh = h * fa, f = lekuk(dx, dy, dz, r, hh, s); if (!f) continue; kena++;
     const gx = (lekuk(dx + E, dy, dz, r, hh, s) - f) / E, gy = (lekuk(dx, dy + E, dz, r, hh, s) - f) / E, gz = (lekuk(dx, dy, dz + E, r, hh, s) - f) / E, k = (n[i] * ax + n[i + 1] * ay + n[i + 2] * az) / Math.max(.35, 1 + ax * gx + ay * gy + az * gz); let a = n[i] - gx * k, b = n[i + 1] - gy * k, c = n[i + 2] - gz * k; const l = Math.hypot(a, b, c) || 1; n[i] = a / l; n[i + 1] = b / l; n[i + 2] = c / l; p[i] += ax * f; p[i + 1] += ay * f; p[i + 2] += az * f;
   }
-  if (kena) P.needsUpdate = Q.needsUpdate = true; return kena;
+  if (kena) { P.needsUpdate = Q.needsUpdate = true; const D = g.attributes.pn, a0 = o.userData.n0; if (D) { for (let i = 0; i < n.length; i++) D.array[i] = n[i] - a0[i]; D.needsUpdate = true; } } return kena;
 }
 const dalamDi = (L, x, y, z) => L.reduce((a, d) => a + d[7] * Math.max(0, 1 - ((d[0] - x) ** 2 + (d[1] - y) ** 2 + (d[2] - z) ** 2) / (d[6] * d[6])), 0);
 // panel dalam jarang titiknya, jadi digeser utuh sedalam penyok samping yang paling parah

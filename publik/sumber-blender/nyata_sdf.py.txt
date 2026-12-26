@@ -1,0 +1,44 @@
+"""Bodi mobil dari gambar tiga sisi (samping, depan, atas): tiap siluet jadi medan jarak, diiris halus, terus dicetak jadi permukaan padat."""
+import sys
+import numpy as np
+from skimage.measure import marching_cubes
+from scipy.ndimage import map_coordinates
+def lengkung(P,n=14,tutup=True):
+    """garis halus lewat titik; titik dengan elemen ke-3 = 1 tetap patah"""
+    Q=[np.array(p[:2],float) for p in P]; S=[len(p)>2 and p[2] for p in P]; N=len(Q); o=[]
+    for i in range(N if tutup else N-1):
+        a,b=Q[i],Q[(i+1)%N]; p=Q[i-1] if (tutup or i) and not S[i] else a-(b-a); q=Q[(i+2)%N] if (tutup or i+2<N) and not S[(i+1)%N] else b+(b-a)
+        d0=np.linalg.norm(a-p)**.5+1e-9; d1=np.linalg.norm(b-a)**.5+1e-9; d2=np.linalg.norm(q-b)**.5+1e-9
+        m1=((a-p)/d0-(b-p)/(d0+d1)+(b-a)/d1)*d1; m2=((b-a)/d1-(q-a)/(d1+d2)+(q-b)/d2)*d1
+        for t in np.linspace(0,1,n,endpoint=False): o.append((2*t**3-3*t*t+1)*a+(t**3-2*t*t+t)*m1+(-2*t**3+3*t*t)*b+(t**3-t*t)*m2)
+    if not tutup: o.append(Q[-1])
+    return np.array(o)
+def jarak2(P,X,Y):
+    """jarak bertanda ke poligon tertutup, negatif di dalam"""
+    d=np.full(X.shape,1e9,np.float32); w=np.zeros(X.shape,np.int16); x,y=X.astype(np.float32),Y.astype(np.float32)
+    for a,b in zip(P,np.roll(P,-1,0)):
+        e=b-a; L=e@e
+        if L<1e-14: continue
+        vx,vy=x-a[0],y-a[1]; t=np.clip((vx*e[0]+vy*e[1])/L,0,1); d=np.minimum(d,(vx-e[0]*t)**2+(vy-e[1]*t)**2); c=e[0]*vy-e[1]*vx; w+=((a[1]<=y)&(b[1]>y)&(c>0)).astype(np.int16)-((a[1]>y)&(b[1]<=y)&(c<0)).astype(np.int16)
+    d=np.sqrt(d); return np.where(w!=0,-d,d).astype(np.float32)
+def jarakgaris(P,X,Y):
+    d=np.full(X.shape,1e9,np.float32)
+    for a,b in zip(P[:-1],P[1:]): e=b-a; L=e@e+1e-12; t=np.clip(((X-a[0])*e[0]+(Y-a[1])*e[1])/L,0,1); d=np.minimum(d,(X-a[0]-e[0]*t)**2+(Y-a[1]-e[1]*t)**2)
+    return np.sqrt(d)
+def smin(a,b,k): h=np.clip(.5+.5*(b-a)/k,0,1); return b*(1-h)+a*h-k*h*(1-h)
+def smax(a,b,k): return -smin(-a,-b,k)
+ss=lambda a,b,x: (lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
+class Ruang:
+    def __init__(s,x,y,z,h=.009):
+        s.h=h; s.x=np.arange(x[0],x[1]+h,h,np.float32); s.y=np.arange(y[0],y[1]+h,h,np.float32); s.z=np.arange(0,z+h,h,np.float32)-h*.5; s.X=s.x[:,None,None]; s.Y=s.y[None,:,None]; s.Z=s.z[None,None,:]
+    def samping(s,P): X,Y=np.meshgrid(s.x,s.y,indexing='ij'); return jarak2(P,X,Y)[:,:,None]
+    def depan(s,P):   # titik (z, y), setengah kanan; dicerminkan
+        P=np.vstack([P,[(-a,b) for a,b in P[::-1]]]); Z,Y=np.meshgrid(s.z,s.y,indexing='ij'); return jarak2(P,Z,Y).T[None,:,:]
+    def atas(s,P):    # titik (x, z)
+        P=np.vstack([P,[(a,-b) for a,b in P[::-1]]]); X,Z=np.meshgrid(s.x,s.z,indexing='ij'); return jarak2(P,X,Z)[:,None,:]
+    def cetak(s,d):
+        v,f,n,_=marching_cubes(d,0,spacing=(s.h,)*3); v+=np.array([s.x[0],s.y[0],s.z[0]]); return v,f
+    def nilai(s,d,P): return map_coordinates(d,[(P[:,0]-s.x[0])/s.h,(P[:,1]-s.y[0])/s.h,(np.abs(P[:,2])-s.z[0])/s.h],order=1,mode='nearest')
+def belah(v,f,h):
+    """setengah badan jadi utuh, dijahit di tengah"""
+    m=v[:,2]<h*.75; v=v.copy(); v[m,2]=np.where(v[m,2]<h*.6,0,v[m,2]); keep=~(v[f][:,:,2]<=1e-6).all(1); f=f[keep]; return v,f

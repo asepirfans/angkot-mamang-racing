@@ -1,0 +1,25 @@
+from pabrik import *
+L_=lambda n:Image.open(HERE+'/r_'+n+'.png')
+def lingkar(a,b,r,r2=None,n=40): r2=r2 or r; return [(a+r*np.cos(t),b+r2*np.sin(t)) for t in np.linspace(0,2*np.pi,n,endpoint=False)]
+def pelat(M,sh,y,t,b='#0d0e0f',c='#eef0f0',w=.42,h=.13,a=0): z=M.S[sh]; z.isi(z.topeng(P=kotak(a-w/2-.008,a+w/2+.008,y-h/2-.008,y+h/2+.008,.012),haluskan=.002),'#2a2b2c',cat=0,kas=.5,tg=.006); z.isi(z.topeng(P=kotak(a-w/2,a+w/2,y-h/2,y+h/2,.01)),b,cat=0,kas=.45); z.tulis(t,a,y+.012,.058,c,lebar=w*.9,cermin=sh=='depan'); z.tulis('08.28',a,y-.043,.02,c,lebar=.1,cermin=sh=='depan')
+def gagang(q,x,y,w=.095): q.isi(q.topeng(P=geser(kotak(x-w-.005,x+w+.005,y-.025,y+.025,.024),.012),haluskan=.006),tg=-.006); q.isi(q.topeng(P=kotak(x-w,x+w,y-.022,y+.022,.022),haluskan=.003),'#2a2b2c',cat=.35); q.isi(q.topeng(P=kotak(x-w+.006,x+w-.008,y-.010,y+.016,.012),haluskan=.002),'#ffffff',cat=1,kas=.25,tg=.012)
+def gagang_hitam(q,x,y,w=.075): q.isi(q.topeng(P=kotak(x-w,x+w,y-.028,y+.028,.012),haluskan=.002),'#121314',cat=0,kas=.6,tg=-.004); q.isi(q.topeng(P=kotak(x-w+.01,x+w-.01,y-.002,y+.018,.006),haluskan=.001),'#26282a',cat=0,kas=.45,tg=.008)
+def lampusamping(q,P,sein=None,c='#9aa1a6',langkah=.022):
+    m=q.topeng(P=geser(P,.007)); q.isi(m,'#0a0a0b',cat=0,kas=.4); m=q.topeng(P=P,haluskan=.001); q.isi(m,c,cat=0,kas=.06,log=.55,nya=.55)
+    if sein: q.isi(m*q.topeng(P=sein),'#c4641a',kas=.1,log=0,nya=.25)
+    x0,x1=min(p[0] for p in P),max(p[0] for p in P); [q.isi(m*q.topeng(garis=[(x,0),(x+.012,2)],tebal=.004),'#dfe5e8') for x in np.arange(x0+.1,x1,langkah)]
+def lampubelakang_samping(q,P,sein=None):
+    m=q.topeng(P=geser(P,.006)); q.isi(m,'#0a0a0b',cat=0,kas=.4); m=q.topeng(P=P,haluskan=.001); q.isi(m,'#7d1014',cat=0,kas=.08,nya=1); [q.isi(m*q.topeng(garis=[(-9,y),(9,y)],tebal=.003),'#a82226') for y in np.arange(min(p[1] for p in P),max(p[1] for p in P),.012)]
+    if sein: q.isi(m*q.topeng(P=sein),'#b8601a',nya=.2)
+def lampudepan(M,s,P,gb,kotak_,tengah=None,r=.085,kilau=None):
+    f=M.S['depan']; f.isi(f.topeng(P=geser(P,.008)),'#08090a',cat=0,kas=.4); m=f.topeng(P=P,haluskan=.0008); im=L_(gb); im=im if s<0 else im.transpose(Image.FLIP_LEFT_RIGHT); a0,a1,b0,b1=kotak_; f.tempel(im,*((a0,a1) if s>0 else (-a1,-a0)),b0,b1,m,cat=0,kas=.05,log=.25,nya=.35)
+    if tengah: f.isi(m*f.topeng(P=lingkar(s*tengah[0],tengah[1],r)),nya=1)
+    if kilau: f.rgb+=(m*np.exp(-((f.B-kilau)/.012)**2)*.28)[...,None]
+def wiper(f,G): [f.isi(f.topeng(garis=g,tebal=.016,haluskan=.001),'#0a0a0b',cat=0,kas=.7,tg=.006) for g in G]
+def lubangroda(R,d,X,Y,xs,ry,r,zl,bibir=.012,sisi=None):
+    for cx in xs:
+        q=np.hypot(X-cx,Y-ry)
+        if bibir: d=d-(np.exp(-((q-r-.033)/.035)**2)*bibir*(Y>.24))[:,:,None]*sisi
+        d=smax(d,-np.maximum((q-r)[:,:,None],zl-R.Z),.012)
+    return d
+def spion(M,x,y,z,ct,kr,bl,w=.175,h=.125,cat=True,tangkai=None): return [dict(bikin=f"rbox(.085,{h},{w},.045,'p',4,({x},{y},{z}),(0,.18,0))",uv=ct if cat else bl,cermin=1),dict(bikin=f"rbox(.004,{h-.03},{w-.035},.02,'p',2,({x-.046},{y},{z-.007}),(0,.18,0))",uv=kr,cermin=1),dict(bikin=tangkai or f"tube([({x+.02},{y-.055},{z-.18}),({x+.01},{y-.05},{z-.085})],.022,'p',8)",uv=bl,cermin=1,hi=1)]

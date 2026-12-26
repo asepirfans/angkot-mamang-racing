@@ -7,7 +7,7 @@ function gabungGeo(L, warnaAda = 1) {
   const K = new Map(), I = new Uint32Array(n), pk = []; for (let i = 0; i < n; i++) { const j = i * 3, s = `${P[j].toFixed(4)},${P[j + 1].toFixed(4)},${P[j + 2].toFixed(4)},${N[j].toFixed(2)},${N[j + 1].toFixed(2)},${N[j + 2].toFixed(2)}${C ? ',' + C[j].toFixed(3) + ',' + C[j + 1].toFixed(3) + ',' + C[j + 2].toFixed(3) : ''}`; let e = K.get(s); if (e === undefined) { K.set(s, e = pk.length); pk.push(i); } I[i] = e; }
   const g = new T.BufferGeometry(), amb = A => { const f = new Float32Array(pk.length * 3); pk.forEach((i, e) => { f[e * 3] = A[i * 3]; f[e * 3 + 1] = A[i * 3 + 1]; f[e * 3 + 2] = A[i * 3 + 2]; }); return new T.BufferAttribute(f, 3); }; g.setAttribute('position', amb(P)); g.setAttribute('normal', amb(N)); if (C) g.setAttribute('color', amb(C)); g.setIndex(new T.BufferAttribute(pk.length < 65536 ? new Uint16Array(I) : I, 1)); return g;
 }
-const KENDARAAN = ['angkot', 'mpv', 'sedan', 'pickup', 'motor', 'elf', 'bus', 'truk'], POLOS = ['karet', 'plastik', 'plafon', 'tepi', 'putih', 'kuning', 'kayu', 'bak', 'karung', 'bemper'], BESIK = ['krom', 'logam'], DALAM = ['interior', 'jok', 'layar'];
+const KENDARAAN = ['angkot'], POLOS = ['karet', 'plastik', 'plafon', 'tepi', 'putih', 'kuning', 'kayu', 'bak', 'karung', 'bemper'], BESIK = ['krom', 'logam'], DALAM = ['interior', 'jok', 'layar'];
 function rakitKendaraan() {
   MM.gab = phys('#fff', .72, 0); MM.gabL = phys('#fff', .2, 1); for (const k of ['gab', 'gabL']) { KEEP.add(MM[k]); world.carMats.push(MM[k]); }
   for (const n of KENDARAAN) for (const l in MODEL[n]) { const M = MODEL[n][l]; for (const [K, ke] of [[POLOS, 'gab'], [BESIK, 'gabL'], [DALAM, 'interior']]) { const A = K.filter(k => M[k] && !(n === 'angkot' && k === 'bemper')); if (!A.length) continue; const g = gabungGeo(A.map(k => [M[k], MM[k].color, null])); g.userData.keep = 1; for (const k of A) delete M[k]; M[ke] = g; } }
@@ -20,9 +20,6 @@ function satukanDiam(body, kecuali) {
   const G = new Map(); for (const o of body.children) { if (!o.isMesh || o.isSkinnedMesh || o.children.length || !o.visible || kecuali.has(o) || o.material !== CHROME && o.material !== DARK || Object.keys(o.userData).length) continue; G.has(o.material) ? G.get(o.material).push(o) : G.set(o.material, [o]); }
   for (const [m, L] of G) { if (L.length < 2) continue; const w = L.every(o => o.geometry.attributes.color); for (const o of L) o.updateMatrix(); const q = new T.Mesh(gabungGeo(L.map(o => [o.geometry, null, o.matrix]), w), m); q.receiveShadow = true; for (const o of L) { body.remove(o); if (!o.geometry.userData.keep) o.geometry.dispose(); } body.add(q); }
 }
-// roda kiri dan kanan satu gandar muternya bareng, jadi satu benda
-const gandarC = {};
-function gandar(col, r, w, t) { const k = [col, r, w, t].join(); if (!gandarC[k]) { const m = wheelMesh(col, r, w, undefined, 1), geser = g => { const a = g.index ? g.toNonIndexed() : g, L = [1, -1].map(s => a.clone().translate(0, 0, s * t)), q = new T.BufferGeometry(); for (const n in a.attributes) { const z = a.attributes[n], f = new z.array.constructor(z.array.length * 2); f.set(L[0].attributes[n].array); f.set(L[1].attributes[n].array, z.array.length); q.setAttribute(n, new T.BufferAttribute(f, z.itemSize, z.normalized)); } q.userData.keep = 1; return q; }; gandarC[k] = [geser(m.geometry), m.material, geser(m.children[0].geometry), m.children[0].material]; } const [a, b, c, d] = gandarC[k], m = new T.Mesh(a, b); m.add(new T.Mesh(c, d)); return m; }
 
 // ---- semua papan toko dan nama jalan digambar ke satu lembar besar ----
 function atlasPapan(scene, D) {

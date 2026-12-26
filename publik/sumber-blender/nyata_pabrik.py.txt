@@ -1,0 +1,78 @@
+"""Pabrik mobil: medan jarak -> lembar tekstur + jaring ringan (dirampingin di Blender)."""
+from lukis import *; import json,base64,time,os
+HERE=os.path.dirname(os.path.abspath(__file__))
+def potong(im,k=2): return im.crop((0,0)+tuple(im.size))
+class Mobil:
+    def __init__(s,nm,R,d,kiri=False,px=2048):
+        s.nm,s.R,s.d,s.px=nm,R,d,px; T=s.T0=time.time(); full=np.concatenate([d[:,:,:0:-1],d[:,:,1:]],2) if 0 else None
+        s.g=gaussian_filter(d,(1.0,1.0,1.0),mode='nearest'); s.G=np.gradient(s.g,R.h)
+        m=d<0; ix=np.where(m.any((1,2)))[0]; iy=np.where(m.any((0,2)))[0]; iz=np.where(m.any((0,1)))[0]; s.bb=(R.x[ix[0]]-.02,R.x[ix[-1]]+.02,R.y[iy[0]]-.02,R.y[iy[-1]]+.02,R.z[iz[-1]]+.02); x0,x1,y0,y1,w=s.bb; L,H=x1-x0,y1-y0; strip=32; n=2 if kiri else 1
+        ps=min(px/L,(px-strip)*.62/(H*n)); sisa=px-strip-int(round(H*ps))*n; pt=min(px/L,sisa*.40/(2*w)); ht=int(round(2*w*pt)); pf=min((px/2-4)/(2*w),(sisa-ht-4)/H); s.ps,s.pf,s.pt=ps,pf,pt
+        s.S={'samping':Lembar('samping',x0,x1,y0,y1,ps),'depan':Lembar('depan',-w,w,y0,y1,pf),'belakang':Lembar('belakang',-w,w,y0,y1,pf),'atas':Lembar('atas',x0,x1,-w,w,pt)}
+        if kiri: s.S['kiri']=Lembar('kiri',x0,x1,y0,y1,ps)
+        y=0; s.O={}; 
+        for k in ['samping']+(['kiri'] if kiri else []): s.O[k]=(0,y); y+=s.S[k].h
+        s.O['depan']=(0,y); s.O['belakang']=(s.S['depan'].w+6,y); y+=s.S['depan'].h; s.O['atas']=(0,y); y+=s.S['atas'].h; s.strip=px-strip; assert y<=s.strip+2,(y,s.strip); s.SW=[]; s.part=[]
+        for k,q in s.S.items(): s.muka(k,q)
+        print(nm,'lembar',{k:(q.w,q.h) for k,q in s.S.items()},round(time.time()-T,1),flush=True)
+    def muka(s,k,q):
+        d,R=s.d,s.R; m=d<0
+        if k in('samping','kiri'): ax=2; idx=m.shape[2]-1-np.argmax(m[:,:,::-1],2); ada=m.any(2); f=lambda i:np.take_along_axis(d,i[:,:,None],2)[:,:,0]; a=f(idx); b=f(np.minimum(idx+1,m.shape[2]-1)); t=np.clip(a/(a-b-1e-9),0,1); D=R.z[0]+(idx+t)*R.h; U,V=R.x,R.y
+        elif k=='depan': idx=m.shape[0]-1-np.argmax(m[::-1],0); ada=m.any(0); f=lambda i:np.take_along_axis(d,i[None],0)[0]; a=f(idx); b=f(np.minimum(idx+1,m.shape[0]-1)); t=np.clip(a/(a-b-1e-9),0,1); D=(R.x[0]+(idx+t)*R.h).T; ada=ada.T; U,V=R.z,R.y
+        elif k=='belakang': idx=np.argmax(m,0); ada=m.any(0); f=lambda i:np.take_along_axis(d,i[None],0)[0]; a=f(idx); b=f(np.maximum(idx-1,0)); t=np.clip(a/(a-b-1e-9),0,1); D=(R.x[0]+(idx-t)*R.h).T; ada=ada.T; U,V=R.z,R.y
+        else: idx=m.shape[1]-1-np.argmax(m[:,::-1],1); ada=m.any(1); f=lambda i:np.take_along_axis(d,i[:,None],1)[:,0]; a=f(idx); b=f(np.minimum(idx+1,m.shape[1]-1)); t=np.clip(a/(a-b-1e-9),0,1); D=R.y[0]+(idx+t)*R.h; U,V=R.x,R.z
+        from scipy.ndimage import distance_transform_edt as edt; i=edt(~ada,return_distances=False,return_indices=True); D=D[tuple(i)]
+        A,B=q.A,q.B; Au=np.abs(A) if k in('depan','belakang') else A; Bv=np.abs(B) if k=='atas' else B; c=[(Au-U[0])/R.h,(Bv-V[0])/R.h]; dep=map_coordinates(D,c,order=1,mode='nearest'); q.ada=map_coordinates(ada.astype(np.float32),c,order=1,mode='nearest')
+        P={'samping':(A,B,dep),'kiri':(A,B,dep),'depan':(dep,B,Au),'belakang':(dep,B,Au),'atas':(A,dep,Bv)}[k]; ci=[(P[0]-R.x[0])/R.h,(P[1]-R.y[0])/R.h,(P[2]-R.z[0])/R.h]; N=np.stack([map_coordinates(g,ci,order=1,mode='nearest') for g in s.G],-1); N/=np.linalg.norm(N,axis=-1,keepdims=True)+1e-9
+        ao=np.zeros(A.shape,np.float32)
+        for h,wt in((.04,.35),(.09,.3),(.2,.22),(.4,.13)): cc=[ci[j]+N[...,j]*h/R.h for j in range(3)]; ao+=wt*np.clip(1-map_coordinates(d,cc,order=1,mode='nearest')/h,0,1)
+        gy=np.clip(.55+.45*N[...,1]+np.clip(P[1]/1.3,0,.45),.0,1); q.ao=np.clip(1-ao*1.25,0,1)*(.62+.38*np.clip(gy,0,1)); 
+        if k in('depan','belakang'): N[...,2]*=np.sign(A)
+        if k=='atas': N[...,2]*=np.sign(B)
+        if k=='kiri': N[...,2]*=-1; P=(P[0],P[1],-P[2])
+        q.N=N.astype(np.float32); q.P=P
+    # ---- alat gambar ----
+    def nat(s,sh,garis,tebal=.0055,dalam=1,tutup=True):   # celah panel: garis gelap tipis + cekungan
+        q=s.S[sh]; G=list(garis)+([garis[0]] if tutup else []); m=q.topeng(garis=G,tebal=tebal); w=q.topeng(garis=G,tebal=tebal*2.4,haluskan=.004); q.isi(m,'#0b0b0c',kas=.8,log=0); q.rgb*=(1-.22*w*(1-m))[...,None]; q.tg-=w*.0015*dalam
+    def kaca(s,sh,P,r=.05,karet=.017,gelap='#0a0d0f',biru='#1c262b'):
+        q=s.S[sh]; P=bulat(P,r); m2=q.topeng(P=geser(P,karet),haluskan=.0012); q.isi(m2,'#0d0d0e',cat=0,kas=.62,log=0,tg=.002); m=q.topeng(P=P,haluskan=.0008); lo=min(p[1] for p in P); hi=max(p[1] for p in P); t=np.clip((q.B-lo)/(hi-lo+1e-6),0,1)[...,None]; c=hx(gelap)*(1-t)+hx(biru)*t; q.isi(m,c,cat=0,kas=.045,log=0,tg=-.003); return m
+    def interior(s,sh,m,jok,setir=None):
+        gp=.35 if sh in('samping','kiri') else 1.0   # bayangan isi kabin samar di balik kaca
+        q=s.S[sh]
+        for P,c in jok: q.isi(m*q.topeng(P=bulat(P,.05),haluskan=.012)*.75,c)
+        if setir: q.isi(m*q.topeng(garis=[(setir[0]+setir[2]*np.cos(t)*gp,setir[1]+setir[2]*np.sin(t)) for t in np.linspace(0,6.3,30)],tebal=.018)*.8,'#050606')
+    def relief(s):
+        for k,q in s.S.items():
+            t=gaussian_filter(q.tg,.8); gx=-np.gradient(t,axis=1)*q.pm; gy=np.gradient(t,axis=0)*q.pm; N=q.N
+            if k in('samping','kiri'): N[...,0]+=gx; N[...,1]+=gy
+            elif k in('depan','belakang'): N[...,2]+=gx; N[...,1]+=gy
+            else: N[...,0]+=gx; N[...,2]+=gy
+            N/=np.linalg.norm(N,axis=-1,keepdims=True)
+    def kotor(s,roda=(),tebal=1.0,tanah='#7a6a52',benih=1):
+        rg=np.random.default_rng(benih)
+        for k,q in s.S.items():
+            y=q.P[1]; n1=gaussian_filter(rg.standard_normal(q.A.shape).astype(np.float32),q.pm*.05); n1/=n1.std(); n2=gaussian_filter(rg.standard_normal(q.A.shape).astype(np.float32),(q.pm*.12,q.pm*.006)); n2/=n2.std(); n3=rg.standard_normal(q.A.shape).astype(np.float32)
+            dk=np.clip(1-(y-.2)/.42,0,1)**1.6*(.55+.22*n1)
+            for cx in roda: 
+                if k in('samping','kiri'): r=np.hypot(q.A-cx,q.B-.33); dk+=np.exp(-((r-.40)/.10)**2)*.35*(1+.35*n1)
+            if k=='belakang': dk+=np.clip(1-(y-.2)/.9,0,1)*.28*(1+.4*n1)
+            deb=np.clip(q.N[...,1],0,1)*.055*(1+.5*n1); al=np.clip(n2-1.05,0,1)*.13*(np.abs(q.N[...,1])<.5)*np.clip((y-.35)/.4,0,1)
+            a=np.clip((dk*.62+deb)*tebal+n3*.012*dk,0,.8); q.rgb=q.rgb*(1-al*.45*tebal)[...,None]; q.rgb+=(hx(tanah)-q.rgb)*a[...,None]; q.cat*=1-a; q.kas+=(.88-q.kas)*np.clip(a*1.5+al,0,1); q.log*=1-a
+    def sw(s,c,kas=.5,log=0,cat=0,nya=0):
+        k=(c,kas,log,cat,nya)
+        if k not in s.SW: s.SW.append(k)
+        i=s.SW.index(k); return ((i+.5)*32/s.px,1-(s.strip+16)/s.px)
+    def simpan(s,out,kecil=1024):
+        for cx,r,_ in getattr(s,'roda',[]):   # rongga roda: tepinya digambar halus di lembar, bukan ikut segitiga
+            for k in('samping','kiri'):
+                if k in s.S: q=s.S[k]; ry=getattr(s,'ry',.33); q.rgb*=(1-.35*np.exp(-((np.hypot(q.A-cx,q.B-ry)-r+.01)/.012)**2))[...,None]; q.isi(q.topeng(P=[(cx+(r-.012)*np.cos(t),ry+(r-.012)*np.sin(t)) for t in np.linspace(0,2*np.pi,64,endpoint=False)],haluskan=.001),'#0a0a0b',cat=0,kas=.95,log=0)
+        px=s.px; C=np.zeros((px,px,4),np.float32); N=np.zeros((px,px,3),np.float32); O=np.zeros((px,px,3),np.float32)
+        for k,q in s.S.items():
+            x,y=s.O[k]; h,w=min(q.h,s.strip-y),min(q.w,px-x); rgb=np.clip(q.rgb*q.ao[...,None],0,1); C[y:y+h,x:x+w,:3]=rgb[:h,:w]; C[y:y+h,x:x+w,3]=np.clip(q.cat,0,1)[:h,:w]; N[y:y+h,x:x+w]=(q.N*.5+.5)[:h,:w]; O[y:y+h,x:x+w]=np.stack([q.nya,q.kas,q.log],-1).clip(0,1)[:h,:w]
+        for i,(c,kas,log,cat,nya) in enumerate(s.SW): C[s.strip:,i*32:i*32+32,:3]=hx(c); C[s.strip:,i*32:i*32+32,3]=cat; O[s.strip:,i*32:i*32+32]=(nya,kas,log)
+        I=lambda a:Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8)); I(C[...,:3]).save(out+'_c.webp',quality=86,method=6); I(np.repeat(C[...,3:],3,2)).resize((kecil,)*2,Image.LANCZOS); 
+        M=np.concatenate([O[...,:1]*.5+0, O[...,1:]],-1); from scipy.ndimage import maximum_filter as mf; M=np.stack([mf(C[...,3],3),O[...,1],O[...,2]],-1); I(M).resize((kecil,)*2,Image.BOX).save(out+'_m.webp',quality=88,method=6); n=Image.fromarray((np.clip(N,0,1)*255+.5).astype(np.uint8)).resize((kecil,)*2,Image.BOX); n.save(out+'_n.webp',quality=92,method=6); I(np.repeat(O[...,:1],3,2)).resize((512,)*2,Image.BOX).save(out+'_e.webp',quality=80)
+        print({f:os.path.getsize(out+f)//1024 for f in('_c.webp','_m.webp','_n.webp')},round(time.time()-s.T0,1),flush=True)
+    def jaring(s,out,hi=4600,lo=1200,hitam=None,tambah=(),geser_=0):
+        v,f=s.R.cetak(s.d); v,f=belah(v,f,s.R.h); n=len(v); idx=np.arange(n); m=v[:,2]>1e-6; mp=np.where(m,np.cumsum(m)-1+n,idx); v2=v[m]*np.array([1,1,-1]); V=np.vstack([v,v2]); F=np.vstack([f,mp[f][:,::-1]]); np.savez(out+'_hi.npz',v=V,f=F)
+        json.dump(dict(roda=getattr(s,'roda',[]),ry=getattr(s,'ry',.33),bb=[float(q) for q in s.bb],O=s.O,px=s.px,S={k:(float(q.a0),float(q.b1),float(q.pm),q.w,q.h) for k,q in s.S.items()},hi=hi,lo=lo,hitam=s.sw(*hitam) if hitam else None,tambah=list(tambah),kiri='kiri' in s.S),open(out+'_info.json','w')); print('jaring',len(V),len(F),flush=True)
