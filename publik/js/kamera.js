@@ -7,14 +7,15 @@ const simpanOpsi = () => { try { localStorage.setItem(KEYO, JSON.stringify(opsi)
 const TINGKAT = matchMedia('(pointer:coarse)').matches ? [[1, 1.7], [2, 1.75], [2, 1.5], [2, 1.25], [2, 1.05], [3, .95], [4, .8]] : [[0, 1.5], [0, 1.15], [1, .9], [2, 1], [2, .82], [3, .75], [4, .62]], GRAFIK = { auto: 'Otomatis', mewah: 'Mewah', sedang: 'Sedang', ringan: 'Ringan' };
 const lancar = {
   lv: 1, w: [], t: 0, cap: 0, adem: 0, berat: 0, fps: 60,
-  mulai() { const hp = matchMedia('(pointer:coarse)').matches; this.set({ mewah: 0, sedang: 2, ringan: 5 }[opsi.grafik] ?? (hp ? 3 : 1)); this.cap = hp ? opsi.mulus ? 3 : 2 : 0; this.t = -1.6; this.w = []; this.uji = ponsel && !opsi.mulus && opsi.grafik === 'auto' ? 1 : 0; },   // uji: HP diajak lari bebas sebentar, terus dipilih mutu yang makan separuh tenaganya aja
+  mulai() { const hp = matchMedia('(pointer:coarse)').matches; this.set({ mewah: 0, sedang: 2, ringan: 5 }[opsi.grafik] ?? (hp ? 3 : 1)); this.cap = hp ? 3 : 0; this.t = -1.6; this.w = []; this.uji = ponsel && !opsi.mulus && opsi.grafik === 'auto' ? 1 : 0; },   // uji: HP diajak lari bebas sebentar, terus dipilih mutu yang makan separuh tenaganya aja
   set(l) {
     this.lv = l = clamp(l, 0, TINGKAT.length - 1); const [k, r] = TINGKAT[l]; q = k; post.q = Math.min(3, k); ren.setPixelRatio(Math.min(devicePixelRatio, r)); const sh = world.sun && world.sun.shadow, sz = k < 2 ? 2048 : 1024; if (sh && sh.mapSize.x !== sz) { sh.mapSize.set(sz, sz); if (sh.map) { sh.map.dispose(); sh.map = null; } } if (world.sun) { ren.shadowMap.enabled = world.sun.castShadow = k < 4; } size();
   },
+  jeda() { this.w = []; this.t = Math.min(this.t, -.4); this.berat = 0; },
   tik(ms) {
     if (window.lockQ || ms > 4000) return; if (ms > 260) { if (++this.berat > 4) { this.berat = 0; this.fps = Math.round(1000 / ms); if (opsi.grafik === 'auto' && this.lv < TINGKAT.length - 1) { this.set(this.lv + 2); this.cap = this.lv; } } return; } this.berat = 0; this.t += ms / 1000; if (this.t < 0) return; this.w.push(ms); if (this.t < .9) return; const hp = ponsel && !opsi.mulus, s = this.w.sort((a, b) => a - b), m = s[Math.floor(s.length * (hp ? .7 : .5))]; this.t = 0; this.w = []; this.fps = Math.round(1000 / m); if (opsi.grafik !== 'auto') return;
     if (hp && !this.uji && !this.lagi && this.lv > 2 && (this.lama = (this.lama || 0) + .9) > 40) { this.lagi = 1; this.uji = 1; this.t = -.3; return; }   // uji sekali lagi, siapa tau tadi HP-nya lagi sibuk muat
-    if (this.uji) { const ak = TINGKAT.length - 1; if (m > 21 && this.lv < ak && this.uji < 3) { this.set(this.lv + (m > 34 ? 2 : 1)); this.uji = 2; } else if (m > 21 && this.uji === 3) { this.set(this.lv + 1); this.uji = 0; } else if (m <= 21 && this.uji !== 2 && this.lv > 1) { this.set(this.lv - 1); this.uji = 3; } else this.uji = 0; this.cap = this.lv; this.t = -.6; return; }
+    if (this.uji) { const ak = TINGKAT.length - 1; const bt = 17.6; if (m > bt && this.lv < ak && this.uji < 3) { this.set(this.lv + (m > 34 ? 2 : 1)); this.uji = 2; } else if (m > bt && this.uji === 3) { this.set(this.lv + 1); this.uji = 0; } else if (m <= bt && this.uji !== 2 && this.lv > 3) { this.set(this.lv - 1); this.uji = 3; } else this.uji = 0; this.cap = this.lv; this.t = -.6; return; }
     if (m > (hp ? 38 : 20.5)) { this.adem = 0; if (this.lv < TINGKAT.length - 1) { this.cap = this.lv + 1; this.set(this.lv + (m > (hp ? 60 : 33) ? 2 : 1)); this.t = -.7; } } else if (m < (hp ? 35 : 17.6) && (this.adem += .9) > 14 && this.lv > this.cap) { this.adem = 0; this.set(this.lv - 1); this.t = -.7; }
   }
 };

@@ -88,7 +88,8 @@ const borong = {
   teks(r) { const s = Math.max(0, r.lim - r.t), naik = this.masuk(); return { j: r.E.a, x: r.f === 'jemput' ? `Jemput ${r.n} orang di ${r.p.name}` : `Antar ${r.n} orang ke ${r.p.name}`, p: r.f === 'jemput' && naik ? `Naik ${naik}/${r.n}` : r.telat ? 'Telat, bayaran dipotong' : `${s.toFixed(0)} dtk`, gawat: !r.telat && s < 15 }; },
   senggol(r, v) { if (r.f === 'antar' && r.t > 2 && v > 4 && Math.abs(bus.f) > 1 && r.cd <= 0) { r.hits++; r.cd = 1.2; if (r.hits === 1 || r.hits === 4) ui.toast('Rombongannya kaget. Tiap nabrak, bayaran turun dikit.'); } },
   tik(r, dt) {
-    if (r.m.peta !== MAP.id) return this.gagal(); r.cd -= dt; const d = Math.hypot(r.p.x - bus.x, r.p.z - bus.z), diam = Math.abs(bus.f) < 1.3; if (r.f !== 'jemput' || d > 22 || !diam) r.t += dt;   // waktu berhenti selama mereka naik if (r.t > r.lim && !r.telat) { r.telat = 1; ui.toast(r.f === 'jemput' ? 'Rombongannya udah nunggu lama. Bayaran bakal dipotong.' : 'Acaranya udah mulai. Bayaran dipotong, tapi tetap ditunggu.', 1); }
+    if (r.m.peta !== MAP.id) return this.gagal(); r.cd -= dt; const d = Math.hypot(r.p.x - bus.x, r.p.z - bus.z), diam = Math.abs(bus.f) < 1.3; if (r.f !== 'jemput' || d > 22 || !diam) r.t += dt;   // waktu berhenti selama mereka naik
+    if (r.t > r.lim && !r.telat) { r.telat = 1; ui.toast(r.f === 'jemput' ? 'Rombongannya udah nunggu lama. Bayaran bakal dipotong.' : 'Acaranya udah mulai. Bayaran dipotong, tapi tetap ditunggu.', 1); }
     if (r.f === 'jemput') {
       let S = waits.filter(w => w.borong), naik = pax.filter(p => p.borong).length; this.tinggal(r.n, dt); if (d < 22 && diam) r.dm += dt; if (naik !== r.nk) { r.nk = naik; r.dm = 0; } if (!r.sapa && d < 16 && diam) { r.sapa = 1; suara.dari(r.p.x, r.p.z, KATA_B[0], r.m.av, { v: .8, pasti: 1 }); }
       for (let i = S.length + naik; i < r.n; i++) this.orang(r.E, r.p, r.b, i, r.n);   // jumlahnya wajib pas sama pesanan: kalau ada yang hilang, orangnya balik lagi

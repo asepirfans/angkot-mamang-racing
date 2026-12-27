@@ -41,3 +41,22 @@ function isiKabin() { if (!ponsel || !busMesh) return; const u = busMesh.userDat
 // satu grup benda diam: anak-anaknya yang bahannya sama digabung
 function satukanGrup(g) { const G = new Map(); for (const o of g.children) if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.children.length && !o.material.map && !o.material.transparent && o.visible && !Object.keys(o.userData).length) { const k = o.material; G.has(k) ? G.get(k).push(o) : G.set(k, [o]); } for (const [m, L] of G) { if (L.length < 2) continue; const w = L.every(o => o.geometry.attributes.color); for (const o of L) o.updateMatrix(); const q = new T.Mesh(gabungGeo(L.map(o => [o.geometry, null, o.matrix]), w), m); q.castShadow = L.some(o => o.castShadow); q.receiveShadow = true; for (const o of L) g.remove(o); g.add(q); } }
 function bayangMobil() { const R = ponsel ? 17 : post.q < 2 ? 60 : 32; for (const c of traffic) { const u = c.mesh.userData; if (!u.byL) { u.byL = []; c.mesh.traverse(o => o.castShadow && u.byL.push(o)); u.by = true; } const b = Math.hypot(c.x - bus.x, c.z - bus.z) < R; if (b !== u.by) { u.by = b; for (const o of u.byL) o.castShadow = b; } } }
+
+// ---- kendaraan jauh: titik yang jaraknya cuma sepiksel dijadiin satu. Dihitung sekali per bentuk, terus dipakai bareng ----
+const RINGKAS_G = new WeakMap();
+function sederhana(g, sel = .05) {
+  const S0 = RINGKAS_G.get(g) || RINGKAS_G.set(g, {}).get(g); if (S0[sel] !== undefined) return S0[sel]; const p = g.attributes.position, q = g.attributes.normal, c = g.attributes.color, ix = g.index, n = ix ? ix.count : p.count; let h = null;
+  if (p.array && q && q.array && (!ix || ix.array) && !(c && !c.array)) {
+    const K = new Map(), V = [], M = new Uint32Array(p.count), I = [], jr = Math.ceil(8 / sel), b = v => Math.round(v / sel) + jr / 2;   // arah hadapnya ikut dibedain, biar lekuk dan sisi dalam nggak nyampur
+    for (let i = 0; i < p.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z), a = ax > ay && ax > az ? x > 0 ? 0 : 1 : ay > az ? y > 0 ? 2 : 3 : z > 0 ? 4 : 5, k = ((b(p.getX(i)) * jr + b(p.getY(i))) * jr + b(p.getZ(i))) * 6 + a; let e = K.get(k); if (e === undefined) { K.set(k, e = V.length); V.push([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); } const v = V[e]; v[0] += p.getX(i); v[1] += p.getY(i); v[2] += p.getZ(i); v[3] += x; v[4] += y; v[5] += z; if (c) { v[6] += c.getX(i); v[7] += c.getY(i); v[8] += c.getZ(i); } v[9]++; M[i] = e; }
+    const ada = new Set(); for (let i = 0; i < n; i += 3) { const [d, e, f] = [0, 1, 2].map(j => M[ix ? ix.getX(i + j) : i + j]); if (d === e || e === f || d === f) continue; const m = Math.min(d, e, f), k = m === d ? d + '_' + e + '_' + f : m === e ? e + '_' + f + '_' + d : f + '_' + d + '_' + e; if (ada.has(k)) continue; ada.add(k); I.push(d, e, f); }
+    if (I.length < n * .7) { const A = (o, f) => { const r = new Float32Array(V.length * 3); V.forEach((v, i) => { const l = f ? f(v) : v[9]; for (let j = 0; j < 3; j++) r[i * 3 + j] = v[o + j] / l; }); return new T.BufferAttribute(r, 3); }; h = new T.BufferGeometry(); h.setAttribute('position', A(0)); h.setAttribute('normal', A(3, v => Math.hypot(v[3], v[4], v[5]) || 1)); if (c) h.setAttribute('color', A(6)); h.setIndex(I); if (g.userData.keep) h.userData.keep = 1; }
+  }
+  return S0[sel] = h;
+}
+// u = userData angkot lain. j = jauh: isi kabin disembunyiin, badan dan velg pakai bentuk ringkas
+function jauhin(m, j) {
+  const u = m.userData; if (u.jauh === j) return; u.jauh = j; for (const o of u.rinci) o.visible = !j;
+  if (!u.rk) { u.rk = []; m.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.material.map || o.userData.pny) return; const g = o.geometry; if ((g.index ? g.index.count : g.attributes.position.count) < 1500 || Object.keys(g.attributes).some(k => !/^(position|normal|color|uv)$/.test(k))) return; const h = sederhana(g), d = ponsel && sederhana(g, .016) || g; if (h || d !== g) { o.userData.psg = [d, h || d, g]; u.rk.push(o); } }); }
+  for (const o of u.rk) o.geometry = o.userData.psg[j ? 1 : 0];
+}

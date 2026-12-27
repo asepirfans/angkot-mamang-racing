@@ -13,7 +13,7 @@ const bensin = {
   jerigen(c) { return ALAT.jerigen(c); },
   sisi(la, al) { const s = Math.sin(bus.h), c = Math.cos(bus.h); return [bus.x + s * al + c * la, bus.z + c * al - s * la]; },
   pom(dari = bus) { return PLACES.filter(p => /^spbu/.test(p.id)).map(p => ({ p, d: misi.jarak(dari.x, dari.z, p.x, p.z) })).sort((a, b) => a.d - b.d)[0]; },
-  batal() { jatoh.batal(); if (this.m) { trash(this.m.c.mesh); if (this.m.o) trash(this.m.o); if (this.m.j) this.buangJ(this.m.j); this.m = null; } if (this.k) { trash(this.k.g); if (this.k.j) this.buangJ(this.k.j); this.k = null; } if (busMesh && busMesh.userData.ken) busMesh.userData.ken.visible = true; this.ditawari = false; },
+  batal() { jatoh.batal(); if (this.m) { if (this.m.f0 === 'isi') this.separuh(this.m); trash(this.m.c.mesh); if (this.m.o) trash(this.m.o); if (this.m.j) this.buangJ(this.m.j); this.m = null; } if (this.k) { trash(this.k.g); if (this.k.j) this.buangJ(this.k.j); this.k = null; } if (busMesh && busMesh.userData.ken) busMesh.userData.ken.visible = true; this.ditawari = false; },
   telepon() {
     snd.start(); for (const t of [0, .5]) { snd.tone(440, .32, 'sine', .12, t); snd.tone(480, .32, 'sine', .12, t); } const o = JR.N.filter(n => { if (n.ujung) return 0; const d = JR.jarak(n.x, n.z, bus.x, bus.z); return d > 75 && d < 190; }), q = pick(o.length ? o : JR.N.filter(n => !n.ujung)), r = JR.rute(q.x, q.z, bus.x, bus.z), c = newCar({ x: q.x, z: q.z, h: JR.pos(r.h[0], r.s0).h, moto: 1, mesh: makeCar('motor', '#1c7a3e') }); scene.add(c.mesh);
     const j = this.jerigen('#1f5f9c'); j.position.set(.0, 1.16, -.82); j.rotation.y = 0; c.mesh.userData.body.add(j); this.m = { c, f0: 'datang', t: 0, jb: j }; telpon.sambung(kocok(TELP_KB, 'telpkb')); ui.toast('Kang Bensin lagi ke sini. Tunggu di tempat ya!');
@@ -23,6 +23,8 @@ const bensin = {
   },
   buangJ(j) { if (!j) return; if (j.tutup) trash(j.tutup); trash(j); },
   bayar(n) { G.money -= n; if (G.money < 0) { G.debt -= G.money; G.money = 0; return 1; } return 0; },
+  // yang udah masuk tangki tetap dibayar, walaupun angkotnya keburu jalan
+  separuh(m) { const n = Math.round(KB.harga * m.n / KB.isi / 1000) * 1000; if (n) this.bayar(n); return n; },
   isi(n) { G.fuel = Math.min(100, G.fuel + n); warned = 0; this.ditawari = false; },
   tik(dt) {
     const mogok = G.fuel <= 0; if (mogok && !this.ditawari && !this.aktif() && Math.abs(bus.f) < 1 && heat < 1 && !sprint && !tugas && !ui.isOpen && mode === 'drive') { this.ditawari = true; ui.bensin(); }
@@ -38,7 +40,7 @@ const bensin = {
       const e = smooth(0, 1, m.t / 1.1); c.x = lerp(m.a[0], m.b[0], e); c.z = lerp(m.a[1], m.b[1], e); c.h = m.a[2] + wrap(m.b[2] - m.a[2]) * e; c.f = 3 * (1 - e); c.vx = c.vz = 0;
       if (m.t > 1.15) { m.f0 = 'isi'; m.t = 0; m.n = 0; c.f = 0; const r = c.mesh.userData.rider; if (r) r.visible = false; m.jb.visible = false; m.o = makePerson({ av: 'ojek', helm: '#1c7a3e' }); m.j = this.jerigen('#1f5f9c'); scene.add(m.o, m.j); layani.balas = { t: .1, b: ['pax', kocok(['Bensin, Mang! Untung sinyal lagi bagus.', 'Mogok lagi, mogok lagi. Langganan saya nih.', 'Isi dulu, curhatnya nanti.', 'Nih, Mang. Masih anget dari pom.']), { av: 'ojek', nm: 'Kang Bensin', x: c.x, z: c.z }], lalu: ['mamang', kocok(['Makasih, Kang. Penyelamat banget.', 'Cepat juga lu, Kang.', 'Besok-besok gw isi dari pagi deh.'])] }; }
     } else if (m.f0 === 'isi') {
-      if (Math.abs(bus.f) > 1.5) { this.pulang(m, 'Kang Bensin ditinggal. Isinya baru separuh jalan.'); return; } this.nuang(m.o, m.j, -1, dt, m.t, m.n / KB.isi); const s = Math.min(KB.isi - m.n, KB.isi / 4.2 * dt); m.n += s; G.fuel = Math.min(100, G.fuel + s);
+      if (Math.abs(bus.f) > 1.5) { const n = this.separuh(m); this.pulang(m, `Kang Bensin ditinggal. Yang udah masuk tetap dibayar, ${rp(n)}.`); return; } this.nuang(m.o, m.j, -1, dt, m.t, m.n / KB.isi); const s = Math.min(KB.isi - m.n, KB.isi / 4.2 * dt); m.n += s; G.fuel = Math.min(100, G.fuel + s);
       if (m.t > 4.4) { const u = this.bayar(KB.harga); this.isi(0); snd.coin(); ui.pop('Bensin +' + KB.isi + '%'); this.pulang(m, u ? `Uangmu kurang, sisanya masuk utang. Total ${rp(KB.harga)}` : `Bayar Kang Bensin ${rp(KB.harga)}`); }
     } else { const q = m.kab || (m.kab = [...PLACES].sort((a, b) => Math.hypot(b.x - c.x, b.z - c.z) - Math.hypot(a.x - c.x, a.z - c.z))[0]), [tx, tz, e, mid] = navStep(c.x, c.z, q.x, q.z); driveTo(c, tx, tz, mid && e < 18 ? 8 : 14, { acc: 9, grip: 8, brake: 20 }, dt); if (m.t > 25 || Math.hypot(c.x - bus.x, c.z - bus.z) > 80 || m.t > 5 && !kelihatan(c.x, c.z)) { trash(c.mesh); this.m = null; return; } }
     c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.h; poseCar(c, dt);

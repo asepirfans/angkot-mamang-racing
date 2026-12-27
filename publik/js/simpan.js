@@ -2,13 +2,14 @@
 const simpan = {
   aktif: false, ref: null, siap: false, cek: false, nulis: false, kotor: false, tunda: null, terakhir: 0, awanT: 0, coba: 0,
   baca() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? s : null; } catch { return null; } },
-  posisi() { return { map: MAP.id, x: +bus.x.toFixed(2), z: +bus.z.toFixed(2), h: +bus.h.toFixed(3), pax: pax.filter(p => !p.hias && p.dest).map(p => ({ i: p.t.ti ?? TYPES.indexOf(p.t), a: p.t.av, d: p.dest.id, f: p.fare, m: Math.round(p.mood) })) }; },
+  posisi() { return { map: MAP.id, x: +bus.x.toFixed(2), z: +bus.z.toFixed(2), h: +bus.h.toFixed(3), pax: pax.filter(p => !p.hias && !p.borong && p.dest).map(p => ({ i: p.t.ti ?? TYPES.indexOf(p.t), a: p.t.av, d: p.dest.id, f: p.fare, m: Math.round(p.mood) })) }; },
   catat() {   // dipanggil tiap 6 detik dan tiap kejadian penting. Di layar awal nggak nulis apa-apa
     if (!G || !this.aktif) return; G.ts = Date.now(); if (mode === 'drive' && !race && !arena.aktif && !bus.tol && isFinite(bus.x)) G.posisi = this.posisi(); try { localStorage.setItem(KEY, JSON.stringify(G)); } catch { } this.kotor = true; this.terakhir = G.ts;
   },
   pulihkan() {   // balikin angkot dan penumpang ke titik terakhir
+    if (G.hp) for (const m of G.hp.L) if (m.st === 'terima') { m.st = 'baru'; m.sisa = 210; }   // borongan yang keputus di tengah: pesannya balik lagi, bisa diterima ulang
     const p = G.posisi; if (!p || p.map !== MAP.id || ![p.x, p.z, p.h].every(Number.isFinite)) return false; if (JR.dekat(p.x, p.z).d > 8.6) return false; Object.assign(bus, { x: clamp(p.x, batas()[0] - 9, batas()[2] + 9), z: clamp(p.z, batas()[1] - 9, batas()[3] + 9), h: p.h, vx: 0, vz: 0, f: 0, lat: 0, w: 0 }); hitWalls(bus); bus.vx = bus.vz = 0; camH = bus.h; clearWaysNear();
-    for (const q of (p.pax || []).slice(0, seats())) { const t = TYPES[q.i], d = DESTS.find(e => e.id === q.d); if (t && d) pax.push({ t: { ...t, av: t.av.includes(q.a) ? q.a : pick(t.av), ti: q.i }, dest: d, fare: +q.f || 0, mood: clamp(+q.m || 0, 5, 100), nag: rnd(12, 40) }); } return true;
+    for (const q of (p.pax || []).filter(q => +q.f > 0).slice(0, seats())) { const t = TYPES[q.i], d = DESTS.find(e => e.id === q.d); if (t && d) pax.push({ t: { ...t, av: t.av.includes(q.a) ? q.a : pick(t.av), ti: q.i }, dest: d, fare: +q.f || 0, mood: clamp(+q.m || 0, 5, 100), nag: rnd(12, 40) }); } return true;
   },
   // ---- akun ----
   async awan() {
