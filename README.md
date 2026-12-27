@@ -38,6 +38,8 @@ Pakai layanan yang bisa menjalankan Node.js terus-menerus dan mendukung WebSocke
 
 Hosting yang cuma buat halaman statis (GitHub Pages, Netlify biasa, hosting PHP) tetap bisa buat main sendirian: unggah isi `publik/` aja. Mabar dan stik HP nggak jalan di situ karena nggak ada servernya.
 
+Buat GitHub Pages udah ada `.github/workflows/pages.yml`: isi `publik/` ke-publish otomatis tiap `main` berubah. Setel sekali di **Settings > Pages > Source: GitHub Actions**.
+
 Hal yang perlu diperhatiin:
 
 - Pakai HTTPS. Tanpa HTTPS, pasang di layar utama HP, main offline, dan tombol salin link nggak jalan.
