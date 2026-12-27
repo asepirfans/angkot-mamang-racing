@@ -3,15 +3,17 @@
 const PETAK = ['g_rol', 'g_rol2', 'g_rol3', 'g_buka', 'g_kaca', 'g_lengkung', 'g_kolonial', 'g_rumah', 'g_rumah2', 'g_kantor', 'g_masjid', 'u_ruko', 'u_ruko2', 'u_ruko3', 'u_kolonial', 'u_kolonial2', 'u_deko', 'u_deko2', 'u_kaca', 'u_pita', 'u_hotel', 'u_kisi', 'u_masjid', 'u_gotik', 'b_polos', 'b_kusam', 'b_jendela', 'b_bata', 'b_ac', 'b_batako', 'r_genteng', 'r_seng', 'r_dak', 'r_asbes', 'r_sirap', 'r_rumput', 'k_lis', 'k_pagar', 'k_gerbang'];
 const PT = Object.fromEntries(PETAK.map((n, i) => [n, i]));
 function matMuka() {   // satu bahan buat semua bangunan: petak dipilih per sisi, diulang di dalam shader
-  const m = new T.MeshStandardMaterial({ map: TEX.muka[0], normalMap: TEX.muka[1], roughness: .9, vertexColors: true, side: 2, emissive: '#ffb765', emissiveIntensity: 0, envMapIntensity: .95 });
+  const m = new T.MeshStandardMaterial({ map: TEX.muka[0], normalMap: ponsel ? null : TEX.muka[1], roughness: .9, vertexColors: true, side: 2, emissive: '#ffb765', emissiveIntensity: 0, envMapIntensity: .95 });
   m.onBeforeCompile = s => {
     s.uniforms.mm = { value: TEX.muka[2] }; s.vertexShader = 'attribute vec3 pk;varying vec3 vPk;varying float vY;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPk=pk;vY=position.y;');
     s.fragmentShader = 'varying vec3 vPk;varying float vY;uniform sampler2D mm;vec2 pAt,pDx,pDy;vec3 pM;\nfloat hP(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}\n' + s.fragmentShader
       .replace('#include <map_fragment>', `{ vec2 lu=vMapUv; pDx=dFdx(lu)/8.; pDy=dFdy(lu)/8.; float g=max(length(pDx),length(pDy)); float k=min(1.,.022/max(g,1e-6)); pDx*=k; pDy*=k; pAt=(floor(vPk.xy+.5)+clamp(fract(lu),.006,.994))/8.; vec4 t=textureGrad(map,pAt,pDx,pDy); pM=textureGrad(mm,pAt,pDx,pDy).rgb; if(pM.b>.5) discard; vec2 kp=floor(vMapUv*vec2(2.,1.))+floor(abs(vPk.z)*97.); vec3 gd=mix(vec3(.05,.07,.085)*(.5+hP(kp+11.)),vec3(.34,.31,.26)*(.55+.45*sin(vMapUv.x*170.)),step(.68,hP(kp+5.))*.75); diffuseColor.rgb=(t.rgb+gd*pM.g)*mix(vec3(1.),vColor,vPk.z<0.?1.:pM.r)*mix(.66,1.,smoothstep(0.,1.5,vY)); }`)
       .replace('#include <color_fragment>', '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.1,pM.g);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=.45*pM.g;')
-      .replace('#include <normal_fragment_maps>', 'normal=normalize(tbn*(textureGrad(normalMap,pAt,pDx,pDy).xyz*2.-1.));')
+      .replace('#include <normal_fragment_maps>', ponsel ? '' : 'normal=normalize(tbn*(textureGrad(normalMap,pAt,pDx,pDy).xyz*2.-1.));')
       .replace('#include <emissivemap_fragment>', `{ vec2 c=floor(vMapUv*vec2(2.,1.))+floor(abs(vPk.z)*97.); float on=step(.52,hP(c)); float buka=step(abs(vPk.x-3.)+abs(vPk.y-7.),.1); totalEmissiveRadiance*=pM.g*on*mix(vec3(.7,.85,1.05),vec3(1.),step(.35,hP(c+7.)))*(.5+.5*hP(c+3.))+buka*(1.-pM.r)*diffuseColor.rgb*2.2*step(.3,hP(c)); }`);
-  }; return m;
+    // HP: tingkat detailnya dihitung sekali buat dua gambar. Baca pakai turunan itu mahal, dan tembok nutupin separuh layar
+    if (ponsel) s.fragmentShader = s.fragmentShader.replace(/textureGrad\((\w+),pAt,pDx,pDy\)/g, 'textureLod($1,pAt,pL)').replace('vec4 t=', 'pL=max(0.,log2(max(length(pDx),length(pDy))*float(textureSize(map,0).x)));vec4 t=').replace('vec2 pAt,', 'float pL;vec2 pAt,');
+  }; m.ksm = false; return m;   // kacanya tetap mantulin langit
 }
 // kumpulan segi empat per petak kota
 class Muka {

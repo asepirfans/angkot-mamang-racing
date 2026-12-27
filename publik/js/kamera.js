@@ -4,12 +4,12 @@ const opsi = Object.assign({ cam: 0, obrol: 2, orang: 1, lagu: 'dj', yt: 'https:
 const simpanOpsi = () => { try { localStorage.setItem(KEYO, JSON.stringify(opsi)); } catch { } };
 
 // ---- kelancaran: tingkat grafis naik turun sendiri, targetnya 60 gambar per detik ----
-const TINGKAT = matchMedia('(pointer:coarse)').matches ? [[1, 1.7], [2, 1.75], [2, 1.5], [2, 1.25], [2, 1.05], [3, .95], [4, .8]] : [[0, 1.5], [0, 1.15], [1, .9], [2, 1], [2, .82], [3, .75], [4, .62]], GRAFIK = { auto: 'Otomatis', mewah: 'Mewah', sedang: 'Sedang', ringan: 'Ringan' };
-// super adem: bawaan di HP. Mutu dipatok rendah dari awal, nggak pernah nyoba naik
+const TINGKAT = matchMedia('(pointer:coarse)').matches ? [[1, 1.7], [2, 1.75], [2, 1.5], [2, 1.25], [2, 1.05], [3, 1.15], [3, .95], [4, .8]] : [[0, 1.5], [0, 1.15], [1, .9], [2, 1], [2, .82], [3, .75], [4, .62]], GRAFIK = { auto: 'Otomatis', mewah: 'Mewah', sedang: 'Sedang', ringan: 'Ringan' };
+// opsi.dingin: kosong atau 2 = seimbang (bawaan di HP), 1 = super adem, 0 = tajam. Dua yang pertama mutunya dipatok, nggak pernah nyoba naik
 const dingin = () => ponsel && !opsi.mulus && opsi.dingin !== 0;
 const lancar = {
   lv: 1, w: [], t: 0, cap: 0, adem: 0, berat: 0, fps: 60,
-  mulai() { const hp = matchMedia('(pointer:coarse)').matches; this.set({ mewah: 0, sedang: 2, ringan: 5 }[opsi.grafik] ?? (dingin() ? 5 : hp ? 3 : 1)); this.cap = dingin() ? 5 : hp ? 3 : 0; this.t = -1.6; this.w = []; this.uji = ponsel && !opsi.mulus && !dingin() && opsi.grafik === 'auto' ? 1 : 0; },   // uji: HP diajak lari bebas sebentar, terus dipilih mutu yang makan separuh tenaganya aja
+  mulai() { const hp = matchMedia('(pointer:coarse)').matches; this.set({ mewah: 0, sedang: 2, ringan: ponsel ? 6 : 5 }[opsi.grafik] ?? (dingin() ? opsi.dingin === 1 ? 6 : 5 : hp ? 3 : 1)); this.cap = dingin() ? this.lv : hp ? 3 : 0; this.t = -1.6; this.w = []; this.uji = ponsel && !opsi.mulus && !dingin() && opsi.grafik === 'auto' ? 1 : 0; },   // uji: HP diajak lari bebas sebentar, terus dipilih mutu yang makan separuh tenaganya aja
   set(l) {
     this.lv = l = clamp(l, 0, TINGKAT.length - 1); const [k, r] = TINGKAT[l]; q = k; post.q = Math.min(3, k); ren.setPixelRatio(Math.min(devicePixelRatio, r)); const sh = world.sun && world.sun.shadow, sz = k < 2 ? 2048 : 1024; if (sh && sh.mapSize.x !== sz) { sh.mapSize.set(sz, sz); if (sh.map) { sh.map.dispose(); sh.map = null; } } if (world.sun) { ren.shadowMap.enabled = world.sun.castShadow = k < 4; } size();
   },
