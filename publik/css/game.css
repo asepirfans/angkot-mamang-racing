@@ -330,3 +330,9 @@ ol.hitam li.kota{grid-column:1/-1;background:none;border:0;padding:8px 2px 0;fon
 
 .lagu .hps{font-size:14px;min-height:44px;opacity:.75}.b-balap h3+.mut{margin-top:0}.mbr h4{margin:14px 0 6px;font-size:16px}
 .b-balap>.chips,.b-balap>h3,.b-balap>.mut{grid-column:1/-1}.b-balap>.chips{align-items:start}
+
+/* tanda di atas orang atau angkot yang dicari di misi */
+#sasar{position:absolute;left:0;top:0;pointer-events:none;background:rgba(10,11,13,.88);color:#fff;border-bottom:3px solid var(--w,#ff9414);padding:3px 10px;display:flex;gap:8px;align-items:baseline;font:italic 800 17px/1.2 var(--ttl);white-space:nowrap;will-change:transform}#sasar[hidden]{display:none}#sasar em{font-style:italic;color:var(--w,#ff9414)}
+#sasar::after{content:"";position:absolute;border:8px solid transparent}#sasar.b::after{left:50%;top:100%;margin:3px 0 0 -8px;border-top-color:var(--w,#ff9414);border-bottom:0}#sasar.l::after{right:100%;top:50%;margin-top:-8px;border-right-color:var(--w,#ff9414);border-left:0}#sasar.r::after{left:100%;top:50%;margin-top:-8px;border-left-color:var(--w,#ff9414);border-right:0}
+/* yang dicari udah kelihatan: petunjuk belok minggir dulu biar nggak nutupin */
+.touch.cari #belok,.touch.cari #fokus{display:none!important}

@@ -56,7 +56,7 @@ const misi = {
   sembunyi(v) { if (this.orang) this.orang.g.visible = !v; },
   siapkan() {   // siapin langkah sekarang: tokohnya, patokannya
     const l = this.langkah(); this.r = null; if (!l) return; if (l.t === 'hitung' && (G.misi.b === null || G.misi.b === undefined)) G.misi.b = HTG[l.k]();
-    if (l.t === 'temui' && !this.orang) { const p = place(l.p), g = new T.Group(), m = makePerson({ av: l.o[0] }); g.position.set(p.x - p.t[0] * 2.2 + p.n[0] * 3.6, .16, p.z - p.t[1] * 2.2 + p.n[1] * 3.6); g.rotation.y = p.hb + .2; m.rotation.y = 0; g.add(m); const s = new T.Sprite(new T.SpriteMaterial({ map: tandaTex(), depthWrite: false })); s.scale.set(.75, .95, 1); s.position.y = 2.75; g.add(s); scene.add(g); this.orang = { g, m, s, p }; }
+    if (l.t === 'temui' && !this.orang) { const p = place(l.p), g = new T.Group(), m = makePerson({ av: l.o[0] }); const al = [7, 5.5, 8.5, 4, -2.2].find(a => pijak.lega(p.x + p.t[0] * a + p.n[0] * 3.6, p.z + p.t[1] * a + p.n[1] * 3.6)) ?? -2.2; g.position.set(p.x + p.t[0] * al + p.n[0] * 3.6, .16, p.z + p.t[1] * al + p.n[1] * 3.6);   /* berdirinya di depan titik berhenti, biar nggak ketutup kenek di pintu */ g.rotation.y = p.hb + .2; m.rotation.y = 0; g.add(m); const s = new T.Sprite(new T.SpriteMaterial({ map: tandaTex(), depthWrite: false })); s.scale.set(.75, .95, 1); s.position.y = 2.75; g.add(s); scene.add(g); this.orang = { g, m, s, p }; }
     ui.hudT = 0;
   },
   jarak(ax, az, bx, bz) { const r = JR.rute(ax, az, bx, bz); return r.len + r.lat * .5; },
@@ -85,7 +85,7 @@ const misi = {
     if (r.ke && Math.hypot(r.ke.x - bus.x, r.ke.z - bus.z) < 11 && Math.abs(bus.f) < 3.2) { if (l.t === 'angkut' && ++r.i < l.L.length) { r.ke = place(l.L[r.i]); snd.coin(); ui.pop(`${r.i} dari ${l.L.length} beres`); } else return this.maju(); }
     if (l.t === 'gas') { const v = Math.abs(bus.f) * 3.6; if (r.t > 7 && v < l.min) { r.sabar -= dt; if (r.sabar < 0) return this.gagal('Kepelanan, mesinnya mati'); } else r.sabar = Math.min(6 + (this.ulang || 0) * 1.5, r.sabar + dt * .8); if (r.t > l.dur) return this.maju(); }
     if (l.t === 'kejar') {
-      r.cd -= dt; const b = this.buron, d = Math.hypot(b.x - bus.x, b.z - bus.z); if (r.hp <= 0) return this.maju(); if (d > 150) { r.jauh += dt; if (r.jauh > 5) return this.gagal(l.o + ' kabur kejauhan'); } else r.jauh = 0;
+      r.cd -= dt; const b = this.buron, d = Math.hypot(b.x - bus.x, b.z - bus.z); if (r.hp <= 0) return this.maju(); r.dorong = d < 5.4 && inp.u && bus.f > 5 ? (r.dorong || 0) + dt : Math.max(0, (r.dorong || 0) - dt); if (r.dorong > 1.8) { r.dorong = 0; r.cd = 0; this.senggol(3); snd.crash(5); }   /* lajunya sama: nempel sambil gas pol juga kehitung nyeruduk */ if (d > 150) { r.jauh += dt; if (r.jauh > 5) return this.gagal(l.o + ' kabur kejauhan'); } else r.jauh = 0;
       // kabur ngikutin jalan, di simpang milih yang menjauh dari angkot
       const q = JR.dekat(b.x, b.z); if (b.nx !== undefined && q.e === b.nx >> 1 && q.e !== b.arah >> 1) { b.arah = b.nx; b.nx = undefined; } else if (q.e !== b.arah >> 1 && b.nx === undefined) { b.arah = JR.hadap(b.x, b.z, b.h).he; } const L0 = JR.L(b.arah), sj = q.e === b.arah >> 1 ? b.arah & 1 ? L0 - q.s : q.s : L0, sisa = L0 - sj; if (b.nx === undefined && sisa < 45) { const o = JR.pilihan(b.arah).sort((x, y) => { const u = JR.pos(x, 30), w = JR.pos(y, 30); return Math.hypot(w.x - bus.x, w.z - bus.z) - Math.hypot(u.x - bus.x, u.z - bus.z); }); b.nx = o[Math.random() < .72 ? 0 : Math.floor(rnd(o.length))]; }
       const tj = sisa > 12 || b.nx === undefined ? JR.pos(b.arah, Math.min(L0, sj + 12), 1) : JR.pos(b.nx, 12 - sisa, 1), e = b.nx !== undefined && Math.abs(JR.sudut(b.arah, b.nx)) > .6 ? sisa : 99, v = Math.min(l.v * LAJU, perf().max * .94) * (d < 12 ? .9 : d > 50 ? .6 : .82); if (b.stun > 0) b.stun -= dt; driveTo(b, tj.x, tj.z, b.stun > 0 ? 5 : e < 20 ? Math.min(v, 8.5) : v, { acc: 9, grip: 8, brake: 18 }, dt); poseBus(b.mesh, b, dt); if (r.hp < l.hp * .6 && Math.random() < dt * 14) puff(b.x + Math.sin(b.h) * 1.8, 1.1, b.z + Math.cos(b.h) * 1.8, '#444', 1.3, 1.3);
@@ -98,3 +98,16 @@ const misi = {
 // nolak ngobrol: mundur dikit biar nggak kebuka lagi terus
 function toSpawnMundur() { const s = Math.sin(bus.h), k = Math.cos(bus.h); bus.x += s * 13; bus.z += k * 13; bus.vx = s * 4; bus.vz = k * 4; bus.f = 4; hitWalls(bus); clearWaysNear(); }
 let _tt = null; const tandaTex = () => { if (!_tt) { _tt = textTex(128, 160, (x, w, h) => { x.fillStyle = '#17130f'; x.beginPath(); x.roundRect(6, 6, 116, 116, 26); x.fill(); x.beginPath(); x.moveTo(44, 118); x.lineTo(84, 118); x.lineTo(64, 154); x.fill(); x.fillStyle = '#ff9414'; x.beginPath(); x.roundRect(14, 14, 100, 100, 20); x.fill(); x.fillStyle = '#17130f'; x.fillRect(55, 28, 18, 46); x.fillRect(55, 82, 18, 18); }); _tt.keep = 1; } return _tt; };
+
+// ---- tanda yang nempel di orang atau angkot yang lagi dicari. Kalau di luar layar, nempel di pinggir sambil nunjuk arahnya ----
+const sasar = {
+  v: new T.Vector3(), k: '', c: 0,
+  siapa() { if (mode !== 'drive' || ui.isOpen || cine || officer || foto || rekam.on || race) return null; const l = misi.langkah(); if (!l) return null; if (misi.buron) return { x: misi.buron.x, z: misi.buron.z, y: 2.7, n: l.o, w: '#ff5a4a', r: 170 }; const o = misi.orang; return o && l.t === 'temui' && fokus.misi() ? { x: o.g.position.x, z: o.g.position.z, y: 3.35, n: l.o[1], w: '#ff9414', r: 48 } : null; },
+  tik(dt) {
+    const e = $('#sasar'), n = this.siapa(), d = n ? Math.hypot(n.x - bus.x, n.z - bus.z) : 999, B = document.body; if (!n || d > n.r) { if (!e.hidden) e.hidden = true; this.c = 0; B.classList.remove('cari'); return; }
+    const W = innerWidth, H = innerHeight, v = this.v.set(n.x, n.y, n.z).project(cam), blk = v.z > 1, dlm = !blk && Math.abs(v.x) < .92, S = B.classList.contains('touch'), at = S ? (this.tb || 60) : 130; let X = (v.x + 1) / 2 * W, Y = (1 - v.y) / 2 * H, a = 'b';
+    if (!dlm) { const kn = -((n.x - bus.x) * Math.cos(camH) - (n.z - bus.z) * Math.sin(camH)) > 0; a = kn ? 'r' : 'l'; X = kn ? W : 0; Y = H * .5; }
+    this.c = clamp(this.c + (dlm ? dt : -dt) * 2.5, 0, 1); B.classList.toggle('cari', this.c > (B.classList.contains('cari') ? 0 : .6)); if ((this.t = (this.t || 0) - dt) < 0) { this.t = .3; const q = $('#mid').getBoundingClientRect(); this.tb = q.height ? q.bottom : 8; }
+    const k = n.n + Math.round(d / 2) * 2 + a; if (k !== this.k) { this.k = k; e.className = a; e.style.setProperty('--w', n.w); e.firstElementChild.textContent = n.n; e.children[1].textContent = Math.round(d / 2) * 2 + ' m'; } e.hidden = false; const w = e.offsetWidth, h = e.offsetHeight; e.style.transform = `translate(${clamp(X - w / 2, S ? 172 : 12, W - w - (S ? 160 : 12)).toFixed(0)}px,${clamp(Y - h, at + 6, H * .62).toFixed(0)}px)`;
+  }
+};
